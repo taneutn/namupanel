@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "apk": "apk/NamuPanel-1.3.apk",
-  "sha256": "14e16129614fa6cc906068662f8ba3030cf01ab354a3c7c8e1c3450c1b562d62",
-  "notes": "- 앱 이름을 Namu Panel로 바꾸고 일본어를 넣었습니다.\n- 안드로이드 17에서 음량 조절이 막히지 않게 했습니다.\n- 스마트 뷰·스마트싱스·모드를 기본 화면에서 빼고 여는 방법을 고쳤습니다.\n- 원래 패널을 완전히 막는 ADB 명령어를 설정에 넣었습니다.",
-  "notes_ja": "・アプリ名を Namu Panel に変更し、日本語に対応しました。\n・Android 17 で音量調節が無視されないようにしました。\n・Smart View・SmartThings・モードを標準の配置から外し、開き方を直しました。\n・元のパネルを完全に無効化する ADB コマンドを設定に追加しました。"
+  "versionCode": 5,
+  "versionName": "1.3.1",
+  "apk": "apk/NamuPanel-1.3.1.apk",
+  "sha256": "b9dd58ec9e98a6695eea6437eca09816b144c8d8c1aeda63892780fabfc4eb49",
+  "notes": "- 음량 막대를 움직일 때 멈추거나 튀던 문제를 고쳤습니다.",
+  "notes_ja": "・音量バーを動かすと止まったり飛んだりする問題を修正しました。"
 }

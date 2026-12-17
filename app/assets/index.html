@@ -260,12 +260,13 @@ const drag=(sel,fn)=>{let el=null;
  document.addEventListener('pointermove',e=>el&&fn(el,e));
  for(const x of['pointerup','pointercancel'])document.addEventListener(x,()=>el=null)};
 let busy=0,skt;
-drag('.v',(el,e)=>{const r=el.getBoundingClientRect();S[el.dataset.v]=cl(el.matches('.hz')?(e.clientX-r.left)/r.width*100:(r.bottom-e.clientY)/r.height*100,0,100);busy=Date.now();paint();Native.set(el.dataset.v,S[el.dataset.v])});
+const bar=k=>$$(`.v[data-v=${k}]`).forEach(v=>{v.querySelector('i').style[v.matches('.hz')?'width':'height']=S[k]+'%';v.setAttribute('aria-valuenow',Math.round(S[k]));v.querySelector('svg').style.color=S[k]<16&&S.on.moon?'#fff':''});
+drag('.v',(el,e)=>{const r=el.getBoundingClientRect();S[el.dataset.v]=cl(el.matches('.hz')?(e.clientX-r.left)/r.width*100:(r.bottom-e.clientY)/r.height*100,0,100);busy=Date.now();bar(el.dataset.v);Native.set(el.dataset.v,S[el.dataset.v])});
 drag('.seek',(el,e)=>{const r=el.getBoundingClientRect();pos=cl((e.clientX-r.left)/r.width,0,.999)*tracks[tk][2];busy=Date.now();media();clearTimeout(skt);skt=setTimeout(()=>Native.media('seek',pos),120)});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')outV.isConnected?outView(null):edit?setEdit(false):show(null);
  const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key],t=e.target;if(!d||!t.matches)return;
- if(t.matches('.v')){e.preventDefault();S[t.dataset.v]=cl(S[t.dataset.v]+d*5,0,100);paint()}
+ if(t.matches('.v')){e.preventDefault();S[t.dataset.v]=cl(S[t.dataset.v]+d*7,0,100);busy=Date.now();bar(t.dataset.v);Native.set(t.dataset.v,S[t.dataset.v])}
  if(t.matches('.seek')){e.preventDefault();pos=cl(pos+d*10,0,tracks[tk][2]-1);media()}
 });
 
@@ -314,14 +315,15 @@ $('#clr').onclick=()=>$$('.nt').filter(t=>t.dataset.c).forEach((t,i)=>setTimeout
 
 const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=JA?`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}曜日`:`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
 const fit=()=>{const p=$('.panel.open');if(!p)return;const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();Native.size(Math.ceil(l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b))};
-function sync(){let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
- if(Date.now()-busy>1200){S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
+function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,800);return}let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
+ if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
 const outV=document.createElement('div');outV.id='outV';let outH='';
 function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
  outV.innerHTML=`<div class="top"><button data-back aria-label="${_('뒤로')}">${ic('back')}</button><b>${_('미디어 출력')}</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${_(o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨')}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}${_('블루투스 기기 연결')}</button><button class="lk" data-a="cast">${ic('cast')}${_('TV·다른 화면으로 보내기')}</button><button class="lk" data-a="outsys">${ic('hub')}${_('시스템 출력 선택 창')}</button>`;paint()}
 function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
-window.NP={open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)+'px';sync()},sync,closed(){outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
+let syt;
+window.NP={volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)+'px';sync()},sync,closed(){outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);
 const ro=new ResizeObserver(fit);for(const x of['#g','#tray','#setS','#nl','#nm','#qtop'])ro.observe($(x));ro.observe(outV);
 }

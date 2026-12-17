@@ -75,12 +75,16 @@ public class PanelService extends AccessibilityService {
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
   /** 안드로이드 17부터는 포그라운드 서비스가 아니면 음량 변경이 조용히 무시된다. */
+  boolean fg; String fgErr = "";
+  @Override public int onStartCommand(Intent i, int f, int id) { wm = wm == null ? (WindowManager) getSystemService(WINDOW_SERVICE) : wm; front(); if (self == null) stopSelf(); return START_NOT_STICKY; }
   void front() {
+    if (fg) return;
     try {
       nm().createNotificationChannel(new NotificationChannel("run", "Namu Panel", NotificationManager.IMPORTANCE_MIN));
       Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.icon).setContentTitle("Namu Panel").setContentIntent(PendingIntent.getActivity(this, 2, self((String) null), PendingIntent.FLAG_IMMUTABLE)).build();
       if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(7, n);
-    } catch (Exception e) { Log.e("namupanel", "front", e); }
+      fg = true; fgErr = "";
+    } catch (Exception e) { fgErr = e.getClass().getSimpleName(); Log.e("namupanel", "front", e); }
   }
   /** 언어를 바꾼 뒤 패널 화면을 새로 읽는다. */
   void relang() { close(); if (web != null) { loaded = false; web.reload(); } }
@@ -97,6 +101,29 @@ public class PanelService extends AccessibilityService {
   void edge(WindowManager.LayoutParams l) {
     if (Build.VERSION.SDK_INT >= 30) { l.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; l.setFitInsetsTypes(0); }
     else l.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+  }
+
+  int volWant = -1; long volAt; boolean volBusy;
+  final Runnable volSet = this::applyVol, volCheck = this::checkVol;
+  /** 끄는 동안 단계가 바뀔 때만, 최대 0.06초에 한 번 보낸다. */
+  void vol(double v) {
+    int n = (int) Math.round(v / 100 * am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)); if (n == volWant && volBusy) return;
+    volWant = n; volBusy = true; ui.removeCallbacks(volSet); ui.postDelayed(volSet, Math.max(0, volAt + 60 - SystemClock.uptimeMillis()));
+  }
+  void applyVol() {
+    volAt = SystemClock.uptimeMillis(); front();
+    try { if (am().getStreamVolume(AudioManager.STREAM_MUSIC) != volWant) am().setStreamVolume(AudioManager.STREAM_MUSIC, volWant, 0); } catch (Exception e) { Log.e("namupanel", "vol", e); }
+    ui.removeCallbacks(volCheck); ui.postDelayed(volCheck, 250);
+  }
+  /** 시스템이 무시했으면 재생 중인 앱의 미디어 세션으로 다시 시도한다. */
+  void checkVol() {
+    int got = am().getStreamVolume(AudioManager.STREAM_MUSIC); MediaController m = got == volWant ? null : player();
+    if (m != null) try { m.setVolumeTo(volWant, 0); } catch (Exception ignored) { }
+    ui.postDelayed(() -> {
+      int now = am().getStreamVolume(AudioManager.STREAM_MUSIC); volBusy = false;
+      pref().edit().putString("vol", "SDK" + Build.VERSION.SDK_INT + " fg=" + fg + fgErr + " want=" + volWant + " first=" + got + " now=" + now + " fixed=" + am().isVolumeFixed()).apply();
+      if (now != volWant) js("NP.volFail()");
+    }, m == null ? 0 : 250);
   }
 
   void strip() {
@@ -155,7 +182,7 @@ public class PanelService extends AccessibilityService {
   /** 지금 cur/mid 위치로 연다. 이미 열려 있으면 닫히는 움직임과 겹쳐 새 자리에서 열린다. */
   void open() {
     if (bar == null) return;
-    want = true;
+    want = true; front();
     if (web == null) { make(); return; }
     if (!loaded) return;
     boolean again = dlg.isShowing();
@@ -343,7 +370,7 @@ public class PanelService extends AccessibilityService {
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
-        .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri))
+        .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
         .put("media", media()).put("ssid", ssid()).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
@@ -426,7 +453,7 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > 80 && h != wantH) { wantH = h; resize(); } }); }
     @JavascriptInterface public void set(String k, double v) { ui.post(() -> {
       try {
-        if (k.equals("vol")) am().setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(v / 100 * am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0);
+        if (k.equals("vol")) PanelService.this.vol(v);
         else if (Settings.System.canWrite(PanelService.this)) {
           Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
           Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.max(1, (int) Math.round(v * v / 10000 * 255)));

@@ -26,7 +26,9 @@ public class MainActivity extends Activity {
     handle(getIntent());
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
-  @Override protected void onResume() { super.onResume(); draw(); }
+  @Override protected void onResume() { super.onResume(); draw();
+    // 화면이 보이는 동안 시작해야 시스템이 포그라운드 서비스를 확실히 허용한다
+    if (PanelService.self != null && !PanelService.self.fg) try { startForegroundService(new Intent(this, PanelService.class)); } catch (Exception ignored) { } }
 
   void handle(Intent i) {
     if (i == null) return;
@@ -88,8 +90,8 @@ public class MainActivity extends Activity {
     row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); draw(); });
     row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
       .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
-    String seen = pref().getString("seen", "");
-    if (!seen.isEmpty()) row(g, "감지 기록", "원래 패널이 계속 나오면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
+    String seen = (pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
+    if (!seen.isEmpty()) row(g, "감지 기록", "문제가 있으면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
     String lg = Lang.pref(this);
     row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
       .setItems(new String[]{t("자동"), "한국어", "日本語"}, (d, i) -> { pref().edit().putString("lang", i == 0 ? "" : i == 1 ? "ko" : "ja").apply(); status = null; if (PanelService.self != null) PanelService.self.relang(); draw(); }).show());
