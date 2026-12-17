@@ -220,7 +220,7 @@ public class PanelService extends AccessibilityService {
   }
 
   void make() {
-    web = new WebView(this); web.setBackgroundColor(0); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web = new WebView(this); web.setBackgroundColor(0); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setOnLongClickListener(v -> true); web.setHapticFeedbackEnabled(false);
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setBuiltInZoomControls(false);
     int ww = width(cur), hh = height(); web.measure(View.MeasureSpec.makeMeasureSpec(ww, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY)); web.layout(0, 0, ww, hh); s.setBlockNetworkLoads(true);
     web.addJavascriptInterface(new Bridge(), "Native");
@@ -356,6 +356,38 @@ public class PanelService extends AccessibilityService {
   boolean onWifi() {
     android.net.ConnectivityManager c = getSystemService(android.net.ConnectivityManager.class); android.net.NetworkCapabilities n = c.getNetworkCapabilities(c.getActiveNetwork());
     return n != null && n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+  }
+
+  boolean granted(String p) { return checkSelfPermission("android.permission." + p) == PackageManager.PERMISSION_GRANTED; }
+  /** Wi-Fi 상세 창: 지금 연결된 것과 주변에서 보이는 이름. */
+  String wifiList() {
+    try {
+      WifiManager w = getApplicationContext().getSystemService(WifiManager.class); boolean loc = granted("ACCESS_FINE_LOCATION");
+      JSONObject o = new JSONObject().put("perm", loc); JSONArray l = new JSONArray(); String cur = onWifi() ? ssid() : "";
+      o.put("cur", cur).put("level", WifiManager.calculateSignalLevel(w.getConnectionInfo().getRssi(), 4));
+      if (loc && w.isWifiEnabled()) {
+        List<android.net.wifi.ScanResult> r = new ArrayList<>(w.getScanResults()); r.sort((a, b) -> b.level - a.level); Set<String> seen = new HashSet<>(); seen.add(cur); seen.add("");
+        for (android.net.wifi.ScanResult s : r) if (s.SSID != null && seen.add(s.SSID) && l.length() < 20) l.put(new JSONObject().put("name", s.SSID).put("level", WifiManager.calculateSignalLevel(s.level, 4)).put("lock", s.capabilities.matches(".*(WPA|WEP|SAE|EAP).*")));
+      }
+      return o.put("list", l).toString();
+    } catch (Exception e) { Log.e("namupanel", "wifi", e); return "{\"list\":[]}"; }
+  }
+  /** 블루투스 상세 창: 등록된 기기와 연결 여부. */
+  String btList() {
+    try {
+      boolean ok = Build.VERSION.SDK_INT < 31 || granted("BLUETOOTH_CONNECT"); JSONArray l = new JSONArray(); JSONObject o = new JSONObject().put("perm", ok);
+      android.bluetooth.BluetoothAdapter a = getSystemService(android.bluetooth.BluetoothManager.class).getAdapter();
+      if (ok && a != null && a.isEnabled()) {
+        Set<String> live = new HashSet<>(); for (AudioDeviceInfo d : outs()) if ("bt".equals(kind(d.getType()))) { live.add(d.getAddress()); live.add(d.getProductName().toString()); }
+        for (android.bluetooth.BluetoothDevice d : a.getBondedDevices()) {
+          String n = d.getAlias() == null ? d.getName() : d.getAlias(); int bat = -1; boolean on = live.contains(d.getAddress()) || live.contains(n) || live.contains(d.getName());
+          try { on |= (boolean) d.getClass().getMethod("isConnected").invoke(d); bat = (int) d.getClass().getMethod("getBatteryLevel").invoke(d); } catch (Throwable ignored) { }
+          int c = d.getBluetoothClass() == null ? 0 : d.getBluetoothClass().getMajorDeviceClass();
+          l.put(new JSONObject().put("name", n == null ? d.getAddress() : n).put("on", on).put("bat", on ? bat : -1).put("kind", c == 0x400 ? "ear" : c == 0x100 ? "tv" : c == 0x200 ? "phone" : "bt"));
+        }
+      }
+      return o.put("list", l).toString();
+    } catch (Exception e) { Log.e("namupanel", "bt", e); return "{\"list\":[]}"; }
   }
 
   static String kind(int t) {
@@ -516,6 +548,8 @@ public class PanelService extends AccessibilityService {
         case "noti": set("android.settings.NOTIFICATION_SETTINGS", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"); return;
         case "system": set(Settings.ACTION_SETTINGS); return;
         case "outsys": switcher(); return;
+        case "wifi_more": set(Settings.ACTION_WIFI_SETTINGS); return;
+        case "bt_more": set(Settings.ACTION_BLUETOOTH_SETTINGS); return;
         case "update": start(self("update")); return;
         case "config": start(self(null)); return;
       }
@@ -529,6 +563,8 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k, -1)); }
     @JavascriptInterface public void toggle(String k, int on) { ui.post(() -> PanelService.this.act(k, on)); }
     @JavascriptInterface public String icon(String p) { return appIcon(p); }
+    @JavascriptInterface public String wifi() { return wifiList(); }
+    @JavascriptInterface public String bt() { return btList(); }
     @JavascriptInterface public String art() { return art; }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
     @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }

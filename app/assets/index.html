@@ -87,7 +87,14 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .ctl{display:flex;justify-content:center;gap:24px;margin-top:-10px}
 .card{display:flex;flex-direction:column;justify-content:space-between}.card header{align-items:center}.card .ob{width:44px;height:44px;margin:-12px -12px -12px 0;display:grid;place-items:center;border-radius:50%}
 .blue{color:#5aa9ff!important}.light .blue{color:#0b63ce!important}
-.outing>:not(#outV){display:none!important}#outV{display:grid;gap:10px}#outV .top{margin:0}#outV .top b{flex:1;font-size:22px}
+.outing>:not(#outV,#detV){display:none!important}
+#detV{display:flex;flex-direction:column;gap:24px}#detV h2{margin:0;font-size:36px;font-weight:500;text-align:center;flex:0 0 20%;min-height:84px;display:grid;place-items:center}
+#detV .box{flex:1 1 0;min-height:0;background:var(--tile);border-radius:40px;display:flex;flex-direction:column;overflow:hidden;box-shadow:inset 0 0 0 1.5px var(--edge)}
+#detV .use{display:flex;align-items:center;justify-content:space-between;margin:0 26px;min-height:64px;border-bottom:1px solid var(--off);font-size:19px;width:auto;text-align:left}
+.tg{width:44px;height:26px;border-radius:13px;background:var(--off);position:relative;transition:background .15s;flex:none}.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}.use[aria-checked=true] .tg{background:#5b8cff}.use[aria-checked=true] .tg::after{transform:translateX(18px)}
+#detV .ls{flex:1 1 0;overflow:hidden auto;scrollbar-width:none;padding:14px 26px}#detV .ls h3{margin:0 0 4px;font-size:15px;font-weight:400;color:var(--sub)}#detV .ls h3:not(:first-child){margin-top:16px}
+.dv{display:flex;align-items:center;gap:18px;width:100%;min-height:62px;text-align:left;font-size:19px}.dv svg{flex:none}.dv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dv small{display:block;font-size:14px;color:var(--sub)}.dv.on svg{color:#5aa9ff}.light .dv.on svg{color:#0b63ce}
+#detV .ft{display:flex;flex:none;padding:6px 18px 12px}#detV .ft button{flex:1;min-height:48px;font-size:18px}#detV .ft button+button{border-left:1px solid var(--off)}#outV{display:grid;gap:10px}#outV .top{margin:0}#outV .top b{flex:1;font-size:22px}
 .od{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:11px 14px;border-radius:34px;text-align:left;width:100%}.od .nm{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od .nm small{display:block;font-size:14px;color:var(--sub)}.od .v{flex:1 0 100%;height:52px}
 .lk{min-height:56px;padding:0 20px;border-radius:28px;background:var(--off);text-align:left;display:flex;align-items:center;gap:14px}
 .ctl button{width:46px;height:46px;border-radius:50%;background:#ffffff30;display:grid;place-items:center}
@@ -142,6 +149,8 @@ spk:'<rect x="5" y="2.500" width="14" height="19" rx="3"/><circle cx="12" cy="14
 ear:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect class="f" x="3" y="13.500" width="5" height="7.500" rx="2"/><rect class="f" x="16" y="13.500" width="5" height="7.500" rx="2"/>',
 tv:'<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/>',
 ok:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',back:'<path d="M15 5l-7 7 7 7"/>',
+phone:'<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M11 5h2"/>',
+lk:'<rect class="f" x="5" y="10" width="14" height="11" rx="2.500"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
 hot:'<circle class="f" cx="12" cy="12" r="2.200"/><path d="M8 16a5.500 5.500 0 1 1 8 0M5 19a10 10 0 1 1 14 0"/>',
 save:'<rect x="3" y="7" width="16" height="10" rx="2.500"/><path d="M21.500 10.500v3"/><path class="f" d="M11.500 8l-4 5h3l-.5 3.500 4-5h-3z"/>',
 loc:'<path d="M12 21.500s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12"/><circle class="f" cx="12" cy="9.500" r="2.500"/>',
@@ -230,7 +239,13 @@ document.addEventListener('click',e=>{
  const q=s=>e.target.closest(s);let b;
  if(edit){if(b=q('[data-rm]')){drop(b.dataset.rm);build()}else if(b=q('[data-add]')){const k=b.dataset.add;S.items.push(k==='media'?[k,5,2]:X[k]?[k,1,2]:[k,1,1]);build()}return}
  if(q('#more'))return expand(!ex);
- if(b=q('[data-k]'))return press(b.dataset.k);
+ if(q('[data-dx]'))return detail(null);
+ if(b=q('[data-dm]'))return Native.act(b.dataset.dm);
+ if(q('.use')){press(det);return drawDet()}
+ if(b=q('[data-k]')){const k=b.dataset.k;
+  // 그림을 누르면 켜고 끄고, 글자를 누르면 상세 창
+  if((k==='wifi'||k==='bt')&&(!fast.includes(k)||b.matches('.w2')&&!q('.ic')))return detail(k);
+  return press(k)}
  if(q('.pp')){playing=!playing;media();Native.media(playing?'play':'pause',0)}
  if(q('.nx'))nxt();
  if(q('.card')&&!q('button,.seek')&&playerOn)return Native.media('open',0);
@@ -239,6 +254,11 @@ document.addEventListener('click',e=>{
  if((b=q('[data-o]'))&&!q('.v')){const o=outs.find(x=>x.id===b.dataset.o);if(o&&!o.on){outs.forEach(x=>x.on=x===o);drawOut();media();Native.out(o.id)}return}
  if(b=q('[data-a]'))return Native.act(b.dataset.a);
 });
+// 길게 누르기: Wi-Fi·블루투스는 상세 창, 바로 켜고 끄는 다른 버튼은 설정 화면
+{let t=null,x=0,y=0;const off=()=>{clearTimeout(t);t=null};
+document.addEventListener('pointerdown',e=>{off();const b=e.target.closest('[data-k]');if(!b||edit)return;const k=b.dataset.k;x=e.clientX;y=e.clientY;
+ t=setTimeout(()=>{t=null;if(k==='wifi'||k==='bt'){sw=Infinity;detail(k)}else if(['data','nfc','air','save','moon'].includes(k)&&fast.includes(k)){sw=Infinity;Native.act(k)}},450)});
+document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x,e.clientY-y)>10)off()});for(const n of['pointerup','pointercancel'])document.addEventListener(n,off)}
 // 편집: 끌어서 옮기기, 모서리로 크기 조절
 {const g=$('#g');let d=null;
 const size=(i,w,h)=>{const k=i[0];if(k==='five')return;w=cl(w,k==='media'?3:1,5);h=cl(h,k==='media'?2:1,X[k]?3:2);if((k==='vol'||k==='bri')&&w===1&&h===1)h=2;if(i[1]!==w||i[2]!==h){i[1]=w;i[2]=h;build()}};
@@ -275,7 +295,7 @@ const bar=k=>$$(`.v[data-v=${k}]`).forEach(v=>{v.querySelector('i').style[v.matc
 drag('.v',(el,e)=>{const r=el.getBoundingClientRect();S[el.dataset.v]=cl(el.matches('.hz')?(e.clientX-r.left)/r.width*100:(r.bottom-e.clientY)/r.height*100,0,100);busy=Date.now();bar(el.dataset.v);Native.set(el.dataset.v,S[el.dataset.v])});
 drag('.seek',(el,e)=>{const r=el.getBoundingClientRect();pos=cl((e.clientX-r.left)/r.width,0,.999)*tracks[tk][2];busy=Date.now();media();clearTimeout(skt);skt=setTimeout(()=>Native.media('seek',pos),120)});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape')outV.isConnected?outView(null):edit?setEdit(false):show(null);
+ if(e.key==='Escape')outV.isConnected||det?outView(null):edit?setEdit(false):show(null);
  const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key],t=e.target;if(!d||!t.matches)return;
  if(t.matches('.v')){e.preventDefault();S[t.dataset.v]=cl(S[t.dataset.v]+d*7,0,100);busy=Date.now();bar(t.dataset.v);Native.set(t.dataset.v,S[t.dataset.v])}
  if(t.matches('.seek')){e.preventDefault();pos=cl(pos+d*10,0,tracks[tk][2]-1);media()}
@@ -286,7 +306,7 @@ const show=(id,mid)=>{if(edit)setEdit(false);if(id){last=id;if(mid!==undefined)d
 // 패널 안 쓸기: 좌우는 창 전환, 아래는 묶음 확장, 위는 접기/닫기
 const far=()=>Native.screenWidth()/devicePixelRatio*.7;
 for(const id of['q','n']){const p=$('#'+id);let a=null;
- const st=(x,y,t)=>{const f=$('#five'),g=id==='q'&&!!t.closest('.it')?.contains(f),b=id==='n'?t.closest('#nl'):p;a=edit||t.closest('.v,.seek,input,#outV')?null:{x,y,g,fit:!b||b.scrollHeight<=b.clientHeight+2,end:!t.closest('#five')||f.scrollTop+f.clientHeight>=f.scrollHeight-2}};
+ const st=(x,y,t)=>{const f=$('#five'),g=id==='q'&&!!t.closest('.it')?.contains(f),b=id==='n'?t.closest('#nl'):p;a=edit||t.closest('.v,.seek,input,#outV,#detV')?null:{x,y,g,fit:!b||b.scrollHeight<=b.clientHeight+2,end:!t.closest('#five')||f.scrollTop+f.clientHeight>=f.scrollHeight-2}};
  // 좌우 전환은 화면 너비의 70% 넘게 끌고 손을 뗐을 때만
  const mv=(x,y)=>{if(!a)return;const dx=x-a.x,dy=y-a.y;a.dx=dx;
   if(a.h||Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.5){a.h=true;return}
@@ -332,9 +352,24 @@ function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,80
  if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;const m=s.media;playerOn=!!m;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;if(!m||!m.art)art=artK='';else if(m.art!==artK){artK=m.art;art=Native.art()};outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
 const outV=document.createElement('div');outV.id='outV';let outH='';
+// Wi-Fi·블루투스 상세 창
+const detV=document.createElement('div');detV.id='detV';let det=null,detT,detH='';
+function drawDet(){if(!det)return;let d;try{d=JSON.parse(det==='wifi'?Native.wifi():Native.bt())}catch{d={list:[]}}
+ const w=det==='wifi',on=!!S.on[det],L=d.list||[],more=det+'_more',bars=n=>`style="opacity:${.45+.18*n}"`;
+ const item=(i,n,s,o,x='')=>`<button class="dv${o?' on':''}" data-dm="${more}" ${x}>${ic(i)}<span>${esc(n)}${s?`<small>${s}</small>`:''}</span></button>`;
+ let b='';
+ if(!on)b=`<h3>${_('꺼져 있어요')}</h3>`;
+ else if(w){if(d.cur)b+=`<h3>${_('현재 네트워크')}</h3>`+item('wifi',d.cur===_('연결됨')?'Wi-Fi':d.cur,_('연결됨'),true);
+  if(L.length)b+=`<h3>${_('사용할 수 있는 네트워크')}</h3>`+L.map(n=>item('wifi',n.name,n.lock?_('보안됨'):'',false,bars(n.level))).join('')}
+ else{const c=[...L].sort((a,b)=>b.on-a.on);b=`<h3>${_('등록된 기기')}</h3>`+c.map(n=>item(n.kind,n.name,n.on?_('연결됨')+(n.bat>=0?` · ${n.bat}%`:''):'',n.on)).join('')}
+ if(on&&d.perm===false)b+=`<button class="dv" data-dm="config">${ic('gear')}<span style="white-space:normal">${_(w?'이름을 보려면 앱 설정에서 ‘와이파이 이름’을 켜 주세요':'목록을 보려면 앱 설정에서 ‘블루투스 기기 목록’을 켜 주세요')}</span></button>`;
+ const h=`<h2>${w?'Wi-Fi':_('블루투스')}</h2><div class="box"><button class="use" role="switch" aria-checked="${on}">${_(on?'사용 중':'사용 안 함')}<span class="tg"></span></button><div class="ls">${b}</div><div class="ft"><button data-dm="${more}">${_('상세설정')}</button><button data-dx>${_('완료')}</button></div></div>`;
+ if(h===detH)return;detH=h;const y=detV.querySelector('.ls')?.scrollTop||0;detV.innerHTML=h;detV.querySelector('.ls').scrollTop=y}
+function detail(k){clearInterval(detT);$$('.outing').forEach(x=>x.classList.remove('outing'));detV.remove();outV.remove();det=k;detH='';
+ if(k){const p=$('.panel.open');detV.style.height=qH-58+'px';p.append(detV);p.classList.add('outing');p.scrollTop=0;drawDet();detT=setInterval(drawDet,2500)}fit()}
 function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
  outV.innerHTML=`<div class="top"><button data-back aria-label="${_('뒤로')}">${ic('back')}</button><b>${_('미디어 출력')}</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${_(o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨')}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}${_('블루투스 기기 연결')}</button><button class="lk" data-a="cast">${ic('cast')}${_('TV·다른 화면으로 보내기')}</button><button class="lk" data-a="outsys">${ic('hub')}${_('시스템 출력 선택 창')}</button>`;paint()}
-function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
+function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));clearInterval(detT);det=null;detV.remove();outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
 let syt;
 window.NP={shown(){const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync()},sync,closed(){for(const k in pend)delete pend[k];outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);
