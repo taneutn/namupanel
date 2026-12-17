@@ -19,24 +19,51 @@ public class NotiService extends NotificationListenerService {
     try { snoozeNotification(key, DAY); } catch (Exception e) { android.util.Log.e("namupanel", "hide", e); }
     PanelService.changed();
   }
+  static final android.os.Handler H = new android.os.Handler(android.os.Looper.getMainLooper());
   /** 앱을 업데이트하면 시스템이 알림 연결을 끊은 채 두는 일이 있어 다시 잇는다. */
   static void wake(android.content.Context c) {
-    if (self == null) try { requestRebind(new android.content.ComponentName(c, NotiService.class)); } catch (Exception ignored) { }
+    if (self != null) return;
+    android.content.ComponentName me = new android.content.ComponentName(c, NotiService.class);
+    try { requestRebind(me); } catch (Exception ignored) { }
+    // 그래도 안 이어지면 서비스를 껐다 켜서 시스템이 새로 연결하게 한다 (허용 상태는 유지된다)
+    H.removeCallbacksAndMessages(null);
+    H.postDelayed(() -> {
+      if (self != null || !c.getSystemService(android.app.NotificationManager.class).isNotificationListenerAccessGranted(me)) return;
+      android.content.pm.PackageManager p = c.getPackageManager();
+      p.setComponentEnabledSetting(me, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+      p.setComponentEnabledSetting(me, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+      try { requestRebind(me); } catch (Exception ignored) { }
+    }, 3000);
   }
-  void why(String s) { getSharedPreferences("p", 0).edit().putString("peek", s).apply(); }
+  void why(StatusBarNotification n, String s) { getSharedPreferences("p", 0).edit().putString("peek", s).putString("peekApp", n.getPackageName()).apply(); }
   static volatile long postedAt; final java.util.Set<String> known = new java.util.HashSet<>();
   @Override public void onNotificationPosted(StatusBarNotification n, RankingMap map) {
     if (hidden(this).contains(n.getKey())) { try { snoozeNotification(n.getKey(), DAY); } catch (Exception ignored) { } return; }
     postedAt = android.os.SystemClock.uptimeMillis(); PanelService.changed();
-    boolean first = known.add(n.getKey()); Notification x = n.getNotification(); Ranking r = new Ranking();
-    if (!first && (x.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0 || (x.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || n.getPackageName().equals(getPackageName())) return;
-    boolean ok = map != null && map.getRanking(n.getKey(), r); why("imp=" + (ok ? r.getImportance() : -1) + " dnd=" + (ok && !r.matchesInterruptionFilter()));
-    if (!ok || r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()
-      || (r.getSuppressedVisualEffects() & android.app.NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK) != 0 || Notification.CATEGORY_TRANSPORT.equals(x.category)) return;
-    PanelService p = PanelService.self; if (p != null) p.ui.post(() -> p.peek(n));
+    judge(n, map);
+  }
+  final java.util.Map<String, String> said = new java.util.HashMap<>();
+  /** 팝업으로 보여 줄 알림인지 정하고, 안 보여 주면 이유를 남긴다. */
+  void judge(StatusBarNotification n, RankingMap map) {
+    Notification x = n.getNotification(); String k = n.getKey(); if (n.getPackageName().equals(getPackageName())) return;
+    Ranking r = new Ranking(); boolean ok = map != null && map.getRanking(k, r), urgent = Popup.urgent(x);
+    String now = x.extras.getCharSequence(Notification.EXTRA_TITLE) + "|" + x.extras.getCharSequence(Notification.EXTRA_TEXT), old = said.put(k, now);
+    known.add(k);
+    if (Notification.CATEGORY_TRANSPORT.equals(x.category) || x.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return;
+    if (!urgent && ((x.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0 || x.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0)) return;
+    if (now.equals(old) && (x.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0) return;
+    if (ok && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) { why(n, "무음 알림이라 건너뜀"); return; }
+    if (ok && !r.matchesInterruptionFilter()) { why(n, "방해 금지 중이라 건너뜀"); return; }
+    android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    Runnable go = () -> { PanelService p = PanelService.self; why(n, p == null ? "접근성이 꺼져 있음" : p.peek(n)); };
+    // 묶음 대표 알림은 안에 든 알림이 따로 없을 때만 보여 준다
+    if ((x.flags & Notification.FLAG_GROUP_SUMMARY) != 0) h.postDelayed(() -> {
+      for (StatusBarNotification o : all()) if (!o.getKey().equals(k) && n.getGroupKey().equals(o.getGroupKey())) return;
+      go.run(); }, 400);
+    else h.post(go);
   }
   @Override public void onNotificationRemoved(StatusBarNotification n) {
-    known.remove(n.getKey()); PanelService.changed();
+    known.remove(n.getKey()); said.remove(n.getKey()); PanelService.changed();
     PanelService p = PanelService.self; if (p != null) p.ui.post(() -> { if (n.getKey().equals(p.popup.key)) p.popup.hide(); });
   }
 

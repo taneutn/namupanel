@@ -64,9 +64,11 @@ public class PanelService extends AccessibilityService {
   final Popup popup = new Popup(this);
   boolean popOn() { return pref().getBoolean("pop", false) && canSec(); }
   /** 새 알림이 왔을 때. 원래 팝업을 꺼 둔 경우에만 대신 보여 준다. */
-  void peek(StatusBarNotification n) {
-    if (self != this || !popOn() || dlg != null && dlg.isShowing() || getSystemService(KeyguardManager.class).isKeyguardLocked() || !getSystemService(PowerManager.class).isInteractive()) return;
-    popup.show(n);
+  String peek(StatusBarNotification n) {
+    if (self != this || !popOn()) return "Namu 알림 팝업이 꺼져 있음";
+    if (dlg != null && dlg.isShowing()) return "패널이 열려 있어서 건너뜀";
+    if (!getSystemService(PowerManager.class).isInteractive() || getSystemService(KeyguardManager.class).isKeyguardLocked()) return "잠금 화면이라 건너뜀";
+    return popup.show(n);
   }
   /** 원래 알림 팝업을 끄거나 되돌린다. 나무패널이 멈추면 반드시 되돌린다. */
   void applyPop(boolean alive) {

@@ -23,10 +23,11 @@ class Popup {
   }
   GradientDrawable round(int c, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(s.dp(r)); return g; }
 
-  void show(StatusBarNotification b) {
+  /** 결과를 사람이 읽을 말로 돌려준다. */
+  String show(StatusBarNotification b) {
     Notification n = b.getNotification(); Bundle x = n.extras; boolean dark = s.dark(), urgent = urgent(n);
     CharSequence t = x.getCharSequence(Notification.EXTRA_TITLE), m = x.getCharSequence(Notification.EXTRA_TEXT);
-    if (t == null && m == null) return;
+    if (t == null && m == null) return "내용이 없어서 건너뜀";
     hide(); key = b.getKey();
     int ink = dark ? 0xFFFFFFFF : 0xFF17181A, sub = dark ? 0xC8FFFFFF : 0xC817181A;
     LinearLayout all = new LinearLayout(s); all.setOrientation(LinearLayout.VERTICAL); all.setBackground(round(dark ? 0xF2383C3F : 0xF5E4E8EC, 34)); all.setPadding(s.dp(16), s.dp(14), s.dp(18), s.dp(14));
@@ -57,7 +58,7 @@ class Popup {
       } });
     int w = Math.min(s.dp(440), s.screen().x - s.dp(24)); WindowManager.LayoutParams l = s.lp(w, -2, 0);
     l.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; l.y = s.statusH() + s.dp(6); l.windowAnimations = R.style.Anim_p; l.setTitle("Namu Panel popup");
-    try { s.wm.addView(all, l); v = all; later(urgent); } catch (Exception e) { Log.e("namupanel", "popup", e); }
+    try { s.wm.addView(all, l); v = all; later(urgent); return "표시함"; } catch (Exception e) { Log.e("namupanel", "popup", e); return "오류: " + e.getClass().getSimpleName(); }
   }
   /** 설정에서 눌러 보는 시험용. */
   void demo() {

@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
   };
   @Override protected void onDestroy() { unregisterReceiver(result); Shizuku.removeBinderReceivedListener(on); Shizuku.removeBinderDeadListener(off); Shizuku.removeRequestPermissionResultListener(res); super.onDestroy(); }
 
+  String appName(String p) { try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(p, 0)).toString(); } catch (Exception e) { return p; } }
   static final String SZ = "moe.shizuku.privileged.api";
   final Shizuku.OnBinderReceivedListener on = () -> { if (status != null) draw(); };
   final Shizuku.OnBinderDeadListener off = () -> { if (status != null) draw(); };
@@ -132,6 +133,8 @@ public class MainActivity extends Activity {
       if (!sec) { new AlertDialog.Builder(this).setTitle(t("ADB 권한이 필요해요")).setMessage(t("원래 팝업을 끄려면 이 권한이 있어야 해요. 컴퓨터에서 명령어를 한 번만 실행하면 되고, 재부팅해도 유지돼요. Shizuku를 연결해도 자동으로 켜져요."))
         .setPositiveButton(t("명령어 복사"), (d, i) -> copy("adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS")).setNegativeButton(t("닫기"), null).show(); return; }
       pref().edit().putBoolean("pop", !pop).apply(); if (PanelService.self != null) PanelService.self.applyPop(true); draw(); });
+    String pk = pref().getString("peek", "");
+    if (pop) row(g, "마지막 알림", pk.isEmpty() ? "아직 들어온 알림이 없어요" : appName(pref().getString("peekApp", "")) + " · " + t(pk), no ? "새로고침" : "연결 끊김", no, v -> { NotiService.wake(this); draw(); });
     if (pop) row(g, "알림 팝업 시험", "누르면 시험용 팝업이 떠요", "보기", true, v -> { if (PanelService.self != null) PanelService.self.popup.demo(); });
     int hid = NotiService.hidden(this).size();
     if (hid > 0) row(g, "숨긴 알림 되돌리기", "밀어서 숨긴 알림을 다시 보여 줘요. 나오기까지 하루쯤 걸릴 수 있어요", String.valueOf(hid), true, v -> { pref().edit().remove("hide").apply(); draw(); });
