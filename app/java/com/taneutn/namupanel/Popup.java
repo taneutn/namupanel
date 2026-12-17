@@ -19,7 +19,7 @@ class Popup {
   static boolean urgent(Notification n) { return n.fullScreenIntent != null || Notification.CATEGORY_CALL.equals(n.category) || Notification.CATEGORY_ALARM.equals(n.category); }
 
   TextView text(CharSequence t, float size, int color, int lines) {
-    TextView x = new TextView(s); x.setText(t); x.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.dp(size)); x.setTextColor(color); x.setMaxLines(lines); x.setEllipsize(TextUtils.TruncateAt.END); return x;
+    TextView x = new TextView(s); x.setText(t); x.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.dp(size * s.font())); x.setTextColor(color); x.setMaxLines(lines); x.setEllipsize(TextUtils.TruncateAt.END); return x;
   }
   GradientDrawable round(int c, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(s.dp(r)); return g; }
 
@@ -43,21 +43,26 @@ class Popup {
       @Override public boolean onTouch(View w, MotionEvent e) {
         float dx = e.getRawX() - ox, dy = e.getRawY() - oy;
         switch (e.getActionMasked()) {
-          case MotionEvent.ACTION_DOWN: ox = e.getRawX(); oy = e.getRawY(); s.ui.removeCallbacks(end); break;
+          case MotionEvent.ACTION_DOWN: ox = e.getRawX(); oy = e.getRawY(); s.ui.removeCallbacks(end); w.animate().scaleX(.965f).scaleY(.965f).setDuration(120); break;
           case MotionEvent.ACTION_MOVE: if (Math.abs(dx) > Math.abs(dy)) { w.setTranslationX(dx); w.setAlpha(Math.max(.2f, 1 - Math.abs(dx) / s.dp(320))); } else { w.setTranslationX(0); w.setAlpha(1); } break;
-          case MotionEvent.ACTION_UP:
+          case MotionEvent.ACTION_UP: w.animate().scaleX(1).scaleY(1).setDuration(160);
             if (Math.abs(dx) > s.dp(90) && Math.abs(dx) > Math.abs(dy)) { if (b.isClearable() && NotiService.self != null) NotiService.self.cancelNotification(b.getKey()); hide(); }
             else if (dy < -s.dp(20)) hide();
             else if (dy > s.dp(36)) { hide(); s.mid = true; s.cur = "n"; s.open(); }
             else if (Math.hypot(dx, dy) < s.dp(10)) { hide(); s.openNoti(b); }
             else { w.animate().translationX(0).alpha(1).setDuration(200); later(urgent); } break;
-          case MotionEvent.ACTION_CANCEL: w.animate().translationX(0).alpha(1).setDuration(200); later(urgent); break;
+          case MotionEvent.ACTION_CANCEL: w.animate().scaleX(1).scaleY(1).translationX(0).alpha(1).setDuration(200); later(urgent); break;
         }
         return true;
       } });
     int w = Math.min(s.dp(440), s.screen().x - s.dp(24)); WindowManager.LayoutParams l = s.lp(w, -2, 0);
     l.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; l.y = s.statusH() + s.dp(6); l.windowAnimations = R.style.Anim_p; l.setTitle("Namu Panel popup");
     try { s.wm.addView(all, l); v = all; later(urgent); } catch (Exception e) { Log.e("namupanel", "popup", e); }
+  }
+  /** 설정에서 눌러 보는 시험용. */
+  void demo() {
+    Notification n = new Notification.Builder(s, "run").setSmallIcon(R.drawable.ic_stat).setContentTitle("Namu Panel").setContentText(s.t("알림 팝업이 이렇게 나와요")).build();
+    show(new StatusBarNotification(s.getPackageName(), s.getPackageName(), 99, null, android.os.Process.myUid(), 0, 0, n, android.os.Process.myUserHandle(), System.currentTimeMillis()));
   }
   void later(boolean urgent) { s.ui.removeCallbacks(end); s.ui.postDelayed(end, urgent ? 60000 : 5000); }
 

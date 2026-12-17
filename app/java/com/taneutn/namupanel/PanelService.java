@@ -109,7 +109,7 @@ public class PanelService extends AccessibilityService {
         if (x != null) beamMax = x; beam = Math.min(beamMax, pref().getInt("beam", d == null ? 1 : d));
       }
     } catch (Exception ignored) { }
-    front(); strip(); applyPop(true);
+    front(); strip(); applyPop(true); NotiService.wake(this);
     getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
     Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
     IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
@@ -178,7 +178,9 @@ public class PanelService extends AccessibilityService {
     shape = k; close(); strip();
     scrap(); ui.removeCallbacks(remake); ui.postDelayed(remake, 600);
   }
-  static String shape(Configuration c) { return c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp + "/" + c.getLocales().get(0); }
+  /** 시스템 글자 크기. 버튼 글자가 잘리지 않게 1.5배까지만 따라간다. */
+  float font() { return Math.max(.8f, Math.min(1.5f, getResources().getConfiguration().fontScale)); }
+  static String shape(Configuration c) { return c.fontScale + "/" + c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp + "/" + c.getLocales().get(0); }
   String shape = ""; final Runnable remake = () -> { if (self == this && web == null) make(); };
   /** 화면 크기나 배율이 바뀌면 예전 배율이 남지 않게 패널 화면을 새로 만든다. */
   void scrap() { if (web == null) return; WebView w = web; web = null; dlg = null; loaded = false; if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w); w.destroy(); drop(back); back = null; soft = deep = null; }
@@ -284,7 +286,7 @@ public class PanelService extends AccessibilityService {
 
   void make() {
     web = new WebView(this); web.setBackgroundColor(0); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setOnLongClickListener(v -> true); web.setHapticFeedbackEnabled(false);
-    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setBuiltInZoomControls(false);
+    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(Math.round(100 * font())); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setBuiltInZoomControls(false);
     int ww = width(cur), hh = maxH(); web.measure(View.MeasureSpec.makeMeasureSpec(ww, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY)); web.layout(0, 0, ww, hh); s.setBlockNetworkLoads(true);
     web.addJavascriptInterface(new Bridge(), "Native");
     web.setWebViewClient(new WebViewClient() {
@@ -721,6 +723,7 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void noti(String c, String key) { ui.post(() -> {
       if (NotiService.self == null) return;
       if (c.equals("dismiss")) { NotiService.self.cancelNotification(key); return; }
+      if (c.equals("hide")) { NotiService.self.hide(key); return; }
       for (StatusBarNotification n : NotiService.all()) if (n.getKey().equals(key)) {
         PendingIntent p = n.getNotification().contentIntent; close();
         if (p != null) try {
