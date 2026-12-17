@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.3.2",
-  "apk": "apk/NamuPanel-1.3.2.apk",
-  "sha256": "f448236fadd8b936ffbbab9fce6f6232670c3e0ad33d671f5bcf6f6abe03b295",
-  "notes": "- 패널이 크게 확대되어 잘려 보이던 문제를 고쳤습니다.\n- 새 버전이 올라오면 업데이트 확인에 바로 나타납니다.",
-  "notes_ja": "・パネルが大きく拡大されて切れる問題を修正しました。\n・新しいバージョンがすぐに確認できるようになりました。"
+  "versionCode": 7,
+  "versionName": "1.3.3",
+  "apk": "apk/NamuPanel-1.3.3.apk",
+  "sha256": "bc0a3ecaf32de759036d223c336600b152abdb33ea6e8f009d70ad7d443303e2",
+  "notes": "- 원래 패널이 Namu Panel과 같이 나오면 손을 뗀 뒤까지 계속 닫습니다.",
+  "notes_ja": "・元のパネルが Namu Panel と同時に出た場合、指を離した後まで閉じ続けます。"
 }

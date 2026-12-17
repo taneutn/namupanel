@@ -42,17 +42,23 @@ public class PanelService extends AccessibilityService {
   /** 원래 시스템 패널이 열리면 닫고 나무패널을 대신 연다. */
   @Override public void onAccessibilityEvent(AccessibilityEvent e) {
     if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
-    if (!pref().getBoolean("strip", true) || pref().getBoolean("orig", false) || SystemClock.uptimeMillis() < mute || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+    if (!pref().getBoolean("strip", true) || pref().getBoolean("orig", false) || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
     String s = (e.getText() + " " + e.getContentDescription()).toLowerCase(Locale.ROOT), c = String.valueOf(e.getClassName()).toLowerCase(Locale.ROOT);
     boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "クイック設定", "コントロールセンター", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
     boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "通知シェード", "通知パネル", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
     if (!q && !n) { if (s.length() > 4) pref().edit().putString("seen", (e.getClassName() + " " + s).substring(0, Math.min(160, (e.getClassName() + " " + s).length()))).apply(); return; }
-    mute = SystemClock.uptimeMillis() + 900; shade();
-    if (dlg != null && dlg.isShowing()) return;
+    long now = SystemClock.uptimeMillis(); boolean again = now < mute; mute = now + 900; hush();
+    if (again || want || dlg != null && dlg.isShowing()) return;
     cur = q ? "q" : "n"; mid = false; ui.postDelayed(this::open, 120);
   }
   static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
   String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
+  final Runnable hushNow = () -> { if (!getSystemService(KeyguardManager.class).isKeyguardLocked()) shade(); };
+  /** 원래 패널은 손가락을 따라 다시 내려올 수 있어서, 잠깐 동안 여러 번 닫는다. */
+  void hush() {
+    if (!pref().getBoolean("strip", true)) return;
+    ui.removeCallbacks(hushNow); for (int d : new int[]{0, 100, 250, 450, 800}) ui.postDelayed(hushNow, d);
+  }
   void shade() {
     if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
     else try { sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); } catch (Exception ignored) { }
@@ -142,16 +148,20 @@ public class PanelService extends AccessibilityService {
       @Override public boolean onTouch(View v, MotionEvent e) {
         if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); y = e.getRawY(); hit = false; }
         else if (e.getAction() == MotionEvent.ACTION_MOVE && !hit && e.getRawY() - y > dp(24)) { hit = true; pull(x / screen().x); }
+        else if (hit && own && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) hush();
         return true;
       } });
     try { wm.addView(bar, barLp); } catch (Exception e) { Log.e("namupanel", "strip", e); bar = null; }
   }
+  /** 마지막으로 쓸어내린 것이 나무패널용이었는지. 일부러 원래 패널을 연 때는 닫지 않는다. */
+  boolean own;
   void pull(float at) {
+    own = false; ui.removeCallbacks(hushNow);
     if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { performGlobalAction(at < .5f ? GLOBAL_ACTION_NOTIFICATIONS : GLOBAL_ACTION_QUICK_SETTINGS); return; }
     if (at > .95f && pref().getBoolean("orig", false)) { close(); ui.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS), 60); return; }
     mid = at >= 1 / 3f && at <= 2 / 3f;
     if (!mid) cur = at < .5f ? "n" : "q";
-    pref().edit().putString("last", cur).apply(); open();
+    pref().edit().putString("last", cur).apply(); own = true; mute = SystemClock.uptimeMillis() + 900; open(); hush();
   }
 
   /** 패널 밖에서 쓸어내리면 그쪽 창을 열고, 그냥 누르면 닫는다. */
@@ -165,6 +175,7 @@ public class PanelService extends AccessibilityService {
       }
       if (!out) return super.dispatchTouchEvent(e);
       if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !hit && e.getRawY() - y > dp(24) && e.getRawY() - y > Math.abs(e.getRawX() - x)) { hit = true; pull(x / screen().x); }
+      else if (hit && own && (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL)) hush();
       else if (e.getActionMasked() == MotionEvent.ACTION_UP && !hit) PanelService.this.close();
       return true;
     }
