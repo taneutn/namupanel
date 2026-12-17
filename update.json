@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "1.6.2",
-  "apk": "apk/NamuPanel-1.6.2.apk",
-  "sha256": "3c9acb338a7f88b8c776098cb474897f440dddf99e94b2cda832b152456a29e3",
-  "notes": "- 앱 아이콘을 원본 namu와 mimi 얼굴에 맞춰 다시 그렸습니다.",
-  "notes_ja": "・アプリアイコンを元の namu と mimi の顔に合わせて描き直しました。"
+  "versionCode": 20,
+  "versionName": "1.6.3",
+  "apk": "apk/NamuPanel-1.6.3.apk",
+  "sha256": "71aad70f5012a5caeff995499636666c2d2edfac98d042b58e977a735b3475b6",
+  "notes": "- 앱 아이콘에 namu와 mimi 이름표를 넣었습니다.\n- 편집 화면 개편과 버그 수정(1.6)이 모두 들어 있습니다.",
+  "notes_ja": "・アプリアイコンに namu と mimi の名札を付けました。\n・編集画面の改善と不具合の修正(1.6)がすべて含まれています。"
 }
