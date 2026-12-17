@@ -5,15 +5,15 @@ import android.graphics.drawable.Drawable;
 
 /** 시스템 블러가 없는 기기용: 화면을 작게 줄여 흐리게 만든 그림. 메모리에만 두고 패널을 닫으면 버린다. */
 class Glass extends Drawable {
-  final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG); final float r;
+  final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG); final float r; final int tint;
   Glass(Bitmap b, Point screen, int x, int y, float r, int tint) {
     BitmapShader s = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); Matrix m = new Matrix();
     m.setScale(screen.x / (float) b.getWidth(), screen.y / (float) b.getHeight()); m.postTranslate(-x, -y); s.setLocalMatrix(m);
-    p.setShader(s); t.setColor(tint); this.r = r;
+    p.setShader(s); t.setColor(tint); this.r = r; this.tint = tint;
   }
   @Override public void draw(Canvas c) { RectF f = new RectF(getBounds()); c.drawRoundRect(f, r, r, p); c.drawRoundRect(f, r, r, t); }
   @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), r); }
-  @Override public void setAlpha(int a) { }
+  @Override public void setAlpha(int a) { p.setAlpha(a); t.setAlpha(Color.alpha(tint) * a / 255); invalidateSelf(); }
   @Override public void setColorFilter(ColorFilter f) { }
   @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
 

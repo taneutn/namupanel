@@ -125,8 +125,8 @@ public class MainActivity extends Activity {
     int mw = pref().getInt("mid", 20), th = pref().getInt("tall", 0);
     row(g, "가운데 구간", "마지막에 쓴 창이 가운데에 열리는 너비. 왼쪽은 알림창, 오른쪽은 퀵패널이에요", mw == 0 ? "없음" : mw + "%", mw > 0, v -> { pref().edit().putInt("mid", mw == 20 ? 34 : mw == 34 ? 0 : 20).apply(); draw(); });
     row(g, "쓸어내리는 높이", "넓히면 시작하기 쉽지만 그만큼 앱 위쪽이 안 눌려요", th == 0 ? "기본" : th == 10 ? "넓게" : "더 넓게", true, v -> { pref().edit().putInt("tall", th == 0 ? 10 : th == 10 ? 20 : 0).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
-    int bl = pref().getInt("blur", 20);
-    row(g, "배경 흐림", "패널 뒤 화면을 흐리게. 누를 때마다 바뀌어요", bl == 0 ? "끔" : bl + "%", bl > 0, v -> { pref().edit().putInt("blur", bl == 0 ? 10 : bl == 10 ? 20 : bl == 20 ? 40 : bl == 40 ? 70 : 0).apply(); draw(); });
+    int bl = pref().getInt("blur2", 10);
+    row(g, "배경 흐림", "패널과 뒤 화면을 흐리게. 누를 때마다 바뀌어요", bl == 0 ? "끔" : bl + "%", bl > 0, v -> { pref().edit().putInt("blur2", bl == 0 ? 10 : bl == 10 ? 20 : bl == 20 ? 40 : bl == 40 ? 70 : 0).apply(); draw(); });
     LinearLayout u = card("업데이트");
     status = text(old != null ? old.toString() : t("설치된 버전") + " " + version(), 16, Color.WHITE); status.setPadding(0, dp(12), 0, dp(12)); u.addView(status);
     upd = new Button(this); upd.setAllCaps(false); upd.setTextSize(16); upd.setTextColor(Color.WHITE); upd.setBackground(round(0xFFD0380F)); upd.setText(t(found == null ? "업데이트 확인" : "내려받아 설치")); upd.setEnabled(!busy);

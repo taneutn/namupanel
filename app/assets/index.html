@@ -41,7 +41,8 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 #five.ex{overflow-y:auto}
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .gi em{display:none;font-style:normal;font-size:13px;line-height:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
-.ex .gi em{display:block}.pre>*{opacity:0}.ex .ic{width:50px;height:50px}
+.ex .gi em{display:block}.pre>*{opacity:0}
+.panel>*,#g>.it,#outV>*,#outV>.od>*{transition:opacity .22s cubic-bezier(.22,.25,0,1)}.solo>*:not(.keep),.solo #g.keep>.it:not(.keep),.solo #outV.keep>*:not(.keep),.solo .od.keep>*:not(.keep){opacity:0!important}.solo .od.keep{background:none;box-shadow:none}.solo .v.keep{background:#55585cb0}.light.solo .v.keep{background:#c9ced4c0}.ex .ic{width:50px;height:50px}
 .it>#more{position:absolute;bottom:-5px;left:50%;width:64px;height:18px;margin-left:-32px;display:grid;place-items:center}#more::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--sub)}
 .v{width:100%;border-radius:36px;overflow:hidden;position:relative;background:var(--off);touch-action:none;cursor:grab}
 .v.hz i{inset:0 auto 0 0;border-radius:0 30px 30px 0}.v.hz svg{bottom:calc(50% - .8em);left:36px}
@@ -312,6 +313,13 @@ const drag=(sel,fn)=>{let el=null;
  document.addEventListener('pointerdown',e=>{el=e.target.closest(sel);if(el){el.setPointerCapture(e.pointerId);fn(el,e)}});
  document.addEventListener('pointermove',e=>el&&fn(el,e));
  for(const x of['pointerup','pointercancel'])document.addEventListener(x,()=>el=null)};
+// 밝기·음량 막대를 움직이는 동안 막대만 남긴다
+{let v=null,x=0,y=0,on=false,t;
+const end=()=>{v=null;if(!on)return;on=false;clearTimeout(t);t=setTimeout(()=>{$$('.solo').forEach(e=>e.classList.remove('solo'));Native.solo(0);setTimeout(()=>{if(!on)$$('.keep').forEach(e=>e.classList.remove('keep'))},240)},260)};
+document.addEventListener('pointerdown',e=>{v=e.target.closest('.v[data-v=vol],.v[data-v=bri]');x=e.clientX;y=e.clientY});
+document.addEventListener('pointermove',e=>{if(!v||on||Math.hypot(e.clientX-x,e.clientY-y)<6)return;on=true;clearTimeout(t);$$('.keep').forEach(k=>k.classList.remove('keep'));
+ for(let k=v;k&&!k.matches('.panel');k=k.parentElement)k.classList.add('keep');v.closest('.panel').classList.add('solo');Native.solo(1)});
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,end)}
 let busy=0,skt;S.flash=0;
 // 막대를 기기가 지원하는 단계에 맞추고, 손전등 버튼도 같이 켜고 끈다
 const beamFix=()=>{const n=Math.round(S.flash/100*beamMax);S.flash=n/beamMax*100;const v=n>0?1:0;if(S.on.torch!==v){S.on.torch=v;pend.torch={v,t:Date.now()+1500};paint()}};
@@ -406,7 +414,7 @@ function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h
 const enter=v=>{if(v)[...v.children].forEach((e,i)=>e.offsetHeight&&mo(e,[{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],400,Math.min(i,5)*25))};
 function outView(p){const was=$('.outing.open');$$('.outing').forEach(x=>x.classList.remove('outing'));clearInterval(detT);scanOff();det=null;detV.remove();outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut();enter(outV)}else if(was)enter($('.panel.open'));fit()}
 let syt;
-window.NP={shown(){const p=$('.panel.open');$$('.pre').forEach(x=>x.classList.remove('pre'));const g=p?.id==='q'?[...p.children].flatMap(e=>e.id==='g'?[...e.children]:[e]):p?[...p.children].flatMap(e=>e.id==='nl'?[...e.children]:[e]):[];g.filter(e=>e.offsetHeight).forEach((e,i)=>mo(e,[{opacity:0,transform:'translateY(-20px) scale(.96)'},{opacity:1,transform:'none'}],400,Math.min(i,10)*18));const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync();const o=$('.panel.open');o.classList.add('pre');setTimeout(()=>o.classList.remove('pre'),900)},sync,closed(){$('#torS').hidden=true;for(const k in pend)delete pend[k];outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
+window.NP={shown(){const p=$('.panel.open');$$('.pre').forEach(x=>x.classList.remove('pre'));const g=p?.id==='q'?[...p.children].flatMap(e=>e.id==='g'?[...e.children]:[e]):p?[...p.children].flatMap(e=>e.id==='nl'?[...e.children]:[e]):[];g.filter(e=>e.offsetHeight).forEach((e,i)=>mo(e,[{opacity:0,transform:'translateY(-20px) scale(.96)'},{opacity:1,transform:'none'}],400,Math.min(i,10)*18));const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync();const o=$('.panel.open');o.classList.add('pre');setTimeout(()=>o.classList.remove('pre'),900)},sync,closed(){$$('.solo,.keep').forEach(e=>e.classList.remove('solo','keep'));$('#torS').hidden=true;for(const k in pend)delete pend[k];outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);
 const ro=new ResizeObserver(fit);for(const x of['#g','#tray','#setS','#torS','#nl','#nm','#qtop'])ro.observe($(x));ro.observe(outV);
 }
