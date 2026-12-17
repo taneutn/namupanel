@@ -75,7 +75,12 @@ public class PanelService extends AccessibilityService {
       CameraManager cm = getSystemService(CameraManager.class);
       for (String id : cm.getCameraIdList()) if (Boolean.TRUE.equals(cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) { torchId = id; break; }
       cm.registerTorchCallback(new CameraManager.TorchCallback() {
-        @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } } }, ui);
+        @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } }
+        @Override public void onTorchStrengthLevelChanged(String id, int n) { if (id.equals(torchId)) { beam = n; changed(); } } }, ui);
+      if (Build.VERSION.SDK_INT >= 33 && torchId != null) {
+        CameraCharacteristics c = cm.getCameraCharacteristics(torchId); Integer x = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL), d = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL);
+        if (x != null) beamMax = x; beam = Math.min(beamMax, pref().getInt("beam", d == null ? 1 : d));
+      }
     } catch (Exception ignored) { }
     front(); strip();
     getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
@@ -93,6 +98,20 @@ public class PanelService extends AccessibilityService {
   /** 안드로이드 17부터는 포그라운드 서비스가 아니면 음량 변경이 조용히 무시된다. */
   boolean fg; String fgErr = "";
   @Override public int onStartCommand(Intent i, int f, int id) { wm = wm == null ? (WindowManager) getSystemService(WINDOW_SERVICE) : wm; front(); if (self == null) stopSelf(); return START_NOT_STICKY; }
+  int beam = 1, beamMax = 1;
+  /** 손전등 세기. 0이면 끈다. */
+  void beam(double v) {
+    try {
+      CameraManager cm = getSystemService(CameraManager.class); int n = (int) Math.round(v / 100 * beamMax);
+      if (n < 1) { if (torch) cm.setTorchMode(torchId, false); return; }
+      if (torch && n == beam) return;
+      beam = n; pref().edit().putInt("beam", n).apply(); light();
+    } catch (Exception e) { Log.e("namupanel", "beam", e); }
+  }
+  void light() throws Exception {
+    CameraManager cm = getSystemService(CameraManager.class);
+    if (Build.VERSION.SDK_INT >= 33 && beamMax > 1) cm.turnOnTorchWithStrengthLevel(torchId, Math.max(1, Math.min(beamMax, beam))); else cm.setTorchMode(torchId, true);
+  }
   void front() {
     if (fg) return;
     try {
@@ -503,7 +522,7 @@ public class PanelService extends AccessibilityService {
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
+        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
@@ -552,7 +571,7 @@ public class PanelService extends AccessibilityService {
     ContentResolver cr = getContentResolver();
     try {
       switch (k) {
-        case "torch": getSystemService(CameraManager.class).setTorchMode(torchId, !torch); break;
+        case "torch": if (torch) getSystemService(CameraManager.class).setTorchMode(torchId, false); else light(); break;
         case "rot": if (!Settings.System.canWrite(this)) { start(self(null)); return; }
           Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, Settings.System.getInt(cr, Settings.System.ACCELEROMETER_ROTATION, 0) == 1 ? 0 : 1); break;
         case "snd": { int r = am().getRingerMode(), n = r == AudioManager.RINGER_MODE_NORMAL ? AudioManager.RINGER_MODE_VIBRATE : r == AudioManager.RINGER_MODE_VIBRATE ? AudioManager.RINGER_MODE_SILENT : AudioManager.RINGER_MODE_NORMAL;
@@ -621,6 +640,7 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void set(String k, double v) { ui.post(() -> {
       try {
         if (k.equals("vol")) PanelService.this.vol(v);
+        else if (k.equals("flash")) beam(v);
         else if (Settings.System.canWrite(PanelService.this)) {
           Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
           Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.max(1, (int) Math.round(v * v / 10000 * 255)));
