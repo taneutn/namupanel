@@ -222,13 +222,16 @@ public class PanelService extends AccessibilityService {
   void make() {
     web = new WebView(this); web.setBackgroundColor(0); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setOnLongClickListener(v -> true); web.setHapticFeedbackEnabled(false);
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setBuiltInZoomControls(false);
-    int ww = width(cur), hh = height(); web.measure(View.MeasureSpec.makeMeasureSpec(ww, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY)); web.layout(0, 0, ww, hh); s.setBlockNetworkLoads(true);
+    int ww = width(cur), hh = maxH(); web.measure(View.MeasureSpec.makeMeasureSpec(ww, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY)); web.layout(0, 0, ww, hh); s.setBlockNetworkLoads(true);
     web.addJavascriptInterface(new Bridge(), "Native");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
       @Override public void onPageFinished(WebView v, String u) { loaded = true; if (want) open(); } });
     web.loadUrl("file:///android_asset/index.html");
-    dlg = new Pane(new ContextThemeWrapper(this, R.style.Panel)); dlg.setContentView(web, new ViewGroup.LayoutParams(-1, -1)); dlg.setCanceledOnTouchOutside(true);
+    dlg = new Pane(new ContextThemeWrapper(this, R.style.Panel)); 
+    // 안쪽 화면은 늘 최대 높이로 두고 창만 늘이고 줄인다. 매 순간 다시 배치되어 틀어지는 것을 막는다
+    android.widget.FrameLayout box = new android.widget.FrameLayout(this); box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, maxH(), Gravity.TOP));
+    dlg.setContentView(box, new ViewGroup.LayoutParams(-1, -1)); dlg.setCanceledOnTouchOutside(true);
     dlg.setOnDismissListener(d -> { if (web != null && !want && !dlg.isShowing()) { js("NP.closed()"); web.onPause(); drop(back); back = null; soft = deep = null; } });
     bg = new GradientDrawable(); bg.setCornerRadius(dp(44));
     Window w = dlg.getWindow(); w.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY); w.setFormat(PixelFormat.TRANSLUCENT);
@@ -281,13 +284,14 @@ public class PanelService extends AccessibilityService {
     try { dlg.show(); shownAt = SystemClock.uptimeMillis(); js("NP.shown()"); } catch (Exception e) { Log.e("namupanel", "show", e); }
   }
   int width(String id) { return Math.min(dp(440), screen().x - 2 * dp(12)); }
-  int height() { return Math.min(wantH > 0 ? wantH : dp(600), screen().y - statusH() - dp(32)); }
+  int maxH() { return Math.max(dp(200), screen().y - statusH() - dp(32)); }
+  int height() { return Math.min(wantH > 0 ? wantH : dp(600), maxH()); }
   void resize() {
     if (dlg == null || !dlg.isShowing()) return;
     WindowManager.LayoutParams l = dlg.getWindow().getAttributes(); int to = height();
     if (grow != null) grow.cancel();
     if (l.height == to) return;
-    grow = android.animation.ValueAnimator.ofInt(l.height, to); grow.setDuration(260); grow.setInterpolator(new android.view.animation.PathInterpolator(.2f, .8f, .2f, 1));
+    grow = android.animation.ValueAnimator.ofInt(l.height, to); grow.setDuration(400); grow.setInterpolator(new android.view.animation.PathInterpolator(.22f, .25f, 0, 1));
     grow.addUpdateListener(a -> { if (dlg == null || !dlg.isShowing()) { a.cancel(); return; } Window w = dlg.getWindow(); WindowManager.LayoutParams x = w.getAttributes(); x.height = (int) a.getAnimatedValue(); w.setAttributes(x); });
     grow.start();
   }
@@ -295,11 +299,12 @@ public class PanelService extends AccessibilityService {
     if (dlg == null) return;
     if (grow != null) grow.cancel();
     Point p = screen(); int m = dp(12), top = statusH() + dp(4), w = width(cur);
+    ViewGroup.LayoutParams wl = web.getLayoutParams(); if (wl.height != maxH()) { wl.height = maxH(); web.setLayoutParams(wl); }
     Window win = dlg.getWindow(); boolean blur = sysBlur();
     bg.setColor(dark() ? (blur ? 0x8C4C5053 : 0xF2383C3F) : (blur ? 0xB0E4E8EC : 0xF5E4E8EC));
     if (Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(blur ? dp(38) : 0);
     WindowManager.LayoutParams l = win.getAttributes(); edge(l);
-    l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = mid ? R.style.Anim_m : cur.equals("q") ? R.style.Anim_q : R.style.Anim_n;
+    l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = R.style.Anim_p;
     l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f;
     if (Build.VERSION.SDK_INT >= 31) { if (blur && level() > 0) l.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; else l.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND; l.setBlurBehindRadius(blur ? Math.round(level() * 1.5f) : 0); }
     win.setBackgroundDrawable(deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg); l.setTitle("Namu Panel");
