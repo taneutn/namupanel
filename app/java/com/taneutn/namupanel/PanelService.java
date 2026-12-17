@@ -43,9 +43,9 @@ public class PanelService extends AccessibilityService {
     if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
     if (!pref().getBoolean("strip", true) || pref().getBoolean("orig", false) || SystemClock.uptimeMillis() < mute || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
     String s = (e.getText() + " " + e.getContentDescription()).toLowerCase(Locale.ROOT), c = String.valueOf(e.getClassName()).toLowerCase(Locale.ROOT);
-    boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
-    boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
-    if (!q && !n) return;
+    boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "クイック設定", "コントロールセンター", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
+    boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "通知シェード", "通知パネル", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
+    if (!q && !n) { if (s.length() > 4) pref().edit().putString("seen", (e.getClassName() + " " + s).substring(0, Math.min(160, (e.getClassName() + " " + s).length()))).apply(); return; }
     mute = SystemClock.uptimeMillis() + 900; shade();
     if (dlg != null && dlg.isShowing()) return;
     cur = q ? "q" : "n"; mid = false; ui.postDelayed(this::open, 120);
@@ -65,7 +65,7 @@ public class PanelService extends AccessibilityService {
       cm.registerTorchCallback(new CameraManager.TorchCallback() {
         @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } } }, ui);
     } catch (Exception ignored) { }
-    strip();
+    front(); strip();
     ui.postDelayed(() -> { if (self == this && web == null) make(); }, 800);
   }
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
@@ -74,6 +74,16 @@ public class PanelService extends AccessibilityService {
     self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
+  /** 안드로이드 17부터는 포그라운드 서비스가 아니면 음량 변경이 조용히 무시된다. */
+  void front() {
+    try {
+      nm().createNotificationChannel(new NotificationChannel("run", "Namu Panel", NotificationManager.IMPORTANCE_MIN));
+      Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.icon).setContentTitle("Namu Panel").setContentIntent(PendingIntent.getActivity(this, 2, self((String) null), PendingIntent.FLAG_IMMUTABLE)).build();
+      if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(7, n);
+    } catch (Exception e) { Log.e("namupanel", "front", e); }
+  }
+  /** 언어를 바꾼 뒤 패널 화면을 새로 읽는다. */
+  void relang() { close(); if (web != null) { loaded = false; web.reload(); } }
   void drop(View v) { if (v != null) try { wm.removeView(v); } catch (Exception ignored) { } }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip(); }
 
@@ -208,7 +218,7 @@ public class PanelService extends AccessibilityService {
     l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = mid ? R.style.Anim_m : cur.equals("q") ? R.style.Anim_q : R.style.Anim_n;
     l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f;
     if (Build.VERSION.SDK_INT >= 31) { if (blur && level() > 0) l.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; else l.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND; l.setBlurBehindRadius(blur ? Math.round(level() * 1.5f) : 0); }
-    win.setBackgroundDrawable(deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg); l.setTitle("나무패널");
+    win.setBackgroundDrawable(deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg); l.setTitle("Namu Panel");
     win.setAttributes(l);
   }
   void close() { want = false; if (dlg != null && dlg.isShowing()) dlg.dismiss(); }
@@ -256,7 +266,7 @@ public class PanelService extends AccessibilityService {
     try {
       WifiManager w = getApplicationContext().getSystemService(WifiManager.class); String s = w.getConnectionInfo().getSSID();
       if (s != null && !s.contains("unknown ssid")) return s.replaceAll("^\"|\"$", "");
-      return w.getConnectionInfo().getNetworkId() != -1 || onWifi() ? "연결됨" : "";
+      return w.getConnectionInfo().getNetworkId() != -1 || onWifi() ? t("연결됨") : "";
     } catch (Exception e) { return ""; }
   }
   boolean onWifi() {
@@ -285,9 +295,9 @@ public class PanelService extends AccessibilityService {
   }
   JSONArray devices() throws JSONException {
     JSONArray a = new JSONArray(); Set<String> seen = new HashSet<>(); String now = active();
-    String me = getResources().getConfiguration().smallestScreenWidthDp >= 600 && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ? "이 태블릿" : "이 휴대전화";
+    String me = getResources().getConfiguration().smallestScreenWidthDp >= 600 && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ? t("이 태블릿") : t("이 휴대전화");
     for (AudioDeviceInfo d : outs()) {
-      String k = kind(d.getType()); if (k == null) continue; String n = k.equals("spk") ? me : k.equals("ear") ? "유선 이어폰" : d.getProductName().toString();
+      String k = kind(d.getType()); if (k == null) continue; String n = k.equals("spk") ? me : k.equals("ear") ? t("유선 이어폰") : d.getProductName().toString();
       if (!seen.add(k + n)) continue;
       a.put(new JSONObject().put("id", k + d.getAddress()).put("kind", k).put("name", n).put("on", (k + d.getAddress()).equals(now) || k.equals("spk") && now.startsWith("spk")));
     }
@@ -338,6 +348,14 @@ public class PanelService extends AccessibilityService {
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
+  String t(String s) { return Lang.t(this, s); }
+  boolean has(String p) { try { getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; } }
+  /** 실행 아이콘이 없는 앱(모드 및 루틴 등)에서 바깥에 열려 있는 대표 화면을 찾는다. */
+  Intent front(String p, String like) {
+    Intent i = app(p); if (i != null) return i;
+    try { for (android.content.pm.ActivityInfo a : getPackageManager().getPackageInfo(p, PackageManager.GET_ACTIVITIES).activities) if (a.exported && a.enabled && a.permission == null && a.name.matches(like)) return new Intent().setClassName(p, a.name); } catch (Exception ignored) { }
+    return null;
+  }
   void start(Intent... list) {
     close();
     for (Intent i : list) { if (i == null) continue; try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { } }
@@ -381,10 +399,10 @@ public class PanelService extends AccessibilityService {
         case "moon": set(Settings.ACTION_DISPLAY_SETTINGS); return;
         case "book": set(Settings.ACTION_NIGHT_DISPLAY_SETTINGS, Settings.ACTION_DISPLAY_SETTINGS); return;
         case "eq": set(Settings.ACTION_SOUND_SETTINGS); return;
-        case "cast": set(Settings.ACTION_CAST_SETTINGS); return;
+        case "cast": start(has("com.samsung.android.smartmirroring") ? new Intent().setClassName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.CastingActivity") : null, front("com.samsung.android.smartmirroring", ".*Cast.*Activity"), new Intent(Settings.ACTION_CAST_SETTINGS), new Intent("android.settings.WIFI_DISPLAY_SETTINGS")); return;
         case "near": set("android.settings.CONNECTED_DEVICE_SETTINGS", Settings.ACTION_BLUETOOTH_SETTINGS); return;
-        case "hub": start(app("com.samsung.android.oneconnect")); return;
-        case "pad": start(app("com.samsung.android.app.routines"), new Intent().setPackage("com.samsung.android.app.routines").setAction(Intent.ACTION_MAIN), new Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)); return;
+        case "hub": start(app("com.samsung.android.oneconnect"), app("com.google.android.apps.chromecast.app"), new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.samsung.android.oneconnect"))); return;
+        case "pad": start(front("com.samsung.android.app.routines", ".*(Launch|Main|Home).*"), new Intent("android.settings.MODES_SETTINGS"), new Intent("android.settings.ZEN_MODE_SETTINGS"), new Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)); return;
         case "tr": start(app("com.google.android.apps.translate")); return;
         case "wall": start(new Intent(Intent.ACTION_SET_WALLPAPER)); return;
         case "noti": set("android.settings.NOTIFICATION_SETTINGS", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"); return;
@@ -398,6 +416,7 @@ public class PanelService extends AccessibilityService {
   }
 
   class Bridge {
+    @JavascriptInterface public String ja() { return Lang.isJa(PanelService.this) ? Lang.table(PanelService.this).toString() : "{}"; }
     @JavascriptInterface public String state() { return PanelService.this.state(); }
     @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k)); }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }

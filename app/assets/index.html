@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>원UI풍 퀵패널</title>
+<title>Namu Panel</title>
 <style>
 :root{color-scheme:dark;--red:#f03a0c}
 *,*::before,*::after{box-sizing:border-box}*{min-width:0}
@@ -68,7 +68,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 <div class="top" id="etop" hidden><b>패널 편집</b><button id="reset">초기화</button><button id="done">완료</button></div>
 <div class="top" id="qtop"><b class="time"></b><span class="date"></span>
 <button id="edit" aria-label="버튼 자리 편집" aria-pressed="false"><svg class="i"><use href="#i-pen"/></svg></button><button id="pow" aria-label="전원" aria-expanded="false"><svg class="i"><use href="#i-power"/></svg></button><button id="set" aria-label="설정" aria-expanded="false"><svg class="i"><use href="#i-gear"/></svg></button></div>
-<div id="setS" class="pill sheet" hidden><button data-n="update">업데이트 확인</button><button data-n="config">나무패널 설정</button><button data-n="system">시스템 설정</button></div>
+<div id="setS" class="pill sheet" hidden><button data-n="update">업데이트 확인</button><button data-n="config">Namu Panel 설정</button><button data-n="system">시스템 설정</button></div>
 <div id="g"></div>
 <div id="tray" hidden><p></p><div></div></div>
 <p id="msg" role="status"></p>
@@ -161,40 +161,42 @@ const st=document.createElement('style');st.textContent='symbol .f{fill:currentC
 const ic=k=>`<svg class="i" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 
 
+let J={};try{J=JSON.parse(Native.ja())}catch{}const JA=!!J['퀵패널'],_=s=>J[s]||s;
+if(JA){document.documentElement.lang='ja';const w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode;if(n.parentNode.tagName!=='SCRIPT'&&J[n.data])n.data=J[n.data]}$$('[aria-label]').forEach(e=>e.setAttribute('aria-label',_(e.getAttribute('aria-label'))))}
 const T={wifi:['Wi-Fi','내 공유기'],bt:['블루투스'],torch:['손전등'],rot:['자동 회전'],air:['비행기 탑승 모드'],eq:['입체 음향'],nfc:['NFC'],data:['모바일 데이터'],cast:['스마트 뷰','화면 미러링'],hub:['스마트싱스','기기 제어'],pad:['모드','꺼짐'],snd:['소리'],moon:['다크 모드'],book:['읽기 화면'],tr:['번역'],near:['주변 기기 연결'],hot:['핫스팟'],save:['절전'],loc:['위치'],dnd:['방해 금지'],eye:['눈 편한 화면'],gray:['흑백'],inv:['색상 반전'],lock:['화면 끄기'],sync:['동기화'],wall:['배경 사진'],clear:['알림 지우기'],timer:['1분 타이머']};
-const modes=['꺼짐','게임','수면','운전'],snds=[['snd','소리'],['vib','진동'],['mute','무음']];
+const modes=['꺼짐'],snds=[['snd',_('소리')],['vib',_('진동')],['mute',_('무음')]];for(const k in T)T[k]=T[k].map(_);
 const tracks=[['재생 중인 미디어 없음','',1]];let art='',ssid='',outs=[];
-const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};
-const D=()=>({on:{wifi:1,bt:1,rot:1,eq:1,nfc:1,data:1,moon:1,sync:1},mode:0,snd:0,vol:26,bri:75,
- items:[['wifi',3,1],['bt',1,1],['torch',1,1],['media',5,2],['five',5,1],['cast',3,1],['vol',1,2],['bri',1,2],['hub',3,1],['pad',3,1],['snd',1,1],['moon',1,1],['book',1,1],['tr',1,1],['near',3,1]],
- grp:['rot','air','eq','nfc','data','hot','save','loc','dnd','eye','gray','inv','lock','sync','wall','clear','timer']});
+const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};for(const k in X)X[k]=_(X[k]);
+const D=()=>({on:{wifi:1,bt:1,rot:1,eq:1,nfc:1,data:1,moon:1,sync:1},mode:0,snd:0,vol:26,bri:75,V:3,
+ items:[['wifi',3,1],['bt',1,1],['torch',1,1],['media',5,2],['five',5,1],['near',3,1],['vol',1,2],['bri',1,2],['snd',1,1],['moon',1,1],['tr',1,1]],
+ grp:['rot','air','eq','nfc','data','hot','save','loc','dnd','eye','gray','inv','book','lock','sync','wall','clear','timer']});
 let S=D(),tk=0,pos=0,playing=false,ex=false,edit=false,dragId=null;
-try{const s=JSON.parse(localStorage.qp2||localStorage.qp1);if(s&&s.on){const d=D();S={...d,...s,items:s.items||d.items,grp:s.grp||d.grp};delete S.order;S.grp=S.grp.filter(k=>T[k]);S.items=S.items.filter(i=>T[i[0]]||X[i[0]]||i[0]==='five')}}catch{}
+try{const s=JSON.parse(localStorage.qp2||localStorage.qp1);if(s&&s.on){const d=D();S={...d,...s,items:s.items||d.items,grp:s.grp||d.grp};delete S.order;if(s.V!==3){S.V=3;const x=['cast','hub','pad'],O='wifi,bt,torch,media,five,cast,vol,bri,hub,pad,snd,moon,book,tr,near';if(S.items.map(i=>i[0])+''===O){S.items=d.items;if(!S.grp.includes('book'))S.grp.push('book')}else S.items=S.items.filter(i=>!x.includes(i[0]));S.grp=S.grp.filter(k=>!x.includes(k))}S.grp=S.grp.filter(k=>T[k]);S.items=S.items.filter(i=>T[i[0]]||X[i[0]]||i[0]==='five')}}catch{}
 const save=()=>{try{localStorage.qp2=JSON.stringify(S)}catch{}};
-let mt;const say=t=>{$('#msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',2200)};
+let mt;const say=t=>{$('#msg').textContent=_(t);clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',2200)};
 
-const card=()=>`<div class="card"><header><span class="on"></span><button class="ob" aria-label="소리 나갈 기기 선택">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="다음 곡">${ic('next')}</button></div></div>`;
-const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} 빼기">−</button>`;
+const card=()=>`<div class="card"><header><span class="on"></span><button class="ob" aria-label="${_('소리 나갈 기기 선택')}">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="${_('재생 위치')}" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="${_('다음 곡')}">${ic('next')}</button></div></div>`;
+const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} ${_('빼기')}">−</button>`;
 const tile=(k,w,h)=>w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ic(k)}</span><span><span class="lb">${T[k][0]}</span>${T[k][1]?`<small>${T[k][1]}</small>`:''}</span></button>`;
 const sl=(k,w,h)=>`<div class="v${w>=h?' hz':''}" data-v="${k}" role="slider" tabindex="0" aria-orientation="${w>=h?'horizontal':'vertical'}" aria-valuemin="0" aria-valuemax="100" aria-label="${X[k]}"><i></i>${ic(k==='vol'?'note':'sun')}</div>`;
-const group=()=>`<div id="five" class="pill${ex||edit?' ex':''}">${S.grp.map(k=>`<div class="gi${dragId===k?' drag':''}" data-id="${k}"><button class="ic" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button><em>${T[k][0]}</em>${rmb(k,T[k][0])}</div>`).join('')}</div>${S.grp.length>5?`<button id="more" aria-label="버튼 더 보기" aria-expanded="${ex}"></button>`:''}`;
+const group=()=>`<div id="five" class="pill${ex||edit?' ex':''}">${S.grp.map(k=>`<div class="gi${dragId===k?' drag':''}" data-id="${k}"><button class="ic" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button><em>${T[k][0]}</em>${rmb(k,T[k][0])}</div>`).join('')}</div>${S.grp.length>5?`<button id="more" aria-label="${_('버튼 더 보기')}" aria-expanded="${ex}"></button>`:''}`;
 function build(){
  const y=$('#five')?.scrollTop||0;
  $('#g').innerHTML=S.items.map(([k,w,h])=>{
   if(k==='five')h=ex||edit?cl(Math.ceil(S.grp.length/5),1,3):1;
   const b=k==='five'?group():k==='media'?card():X[k]?sl(k,w,h):tile(k,w,h),n=X[k]||T[k]?.[0];
-  return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:span ${h}/span ${w}"${edit?` tabindex="0" aria-label="${n||'버튼 묶음'}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
+  return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:span ${h}/span ${w}"${edit?` tabindex="0" aria-label="${n||_('버튼 묶음')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  if(ex||edit)$('#five').scrollTop=y;
  const have=new Set([...S.items.map(i=>i[0]),...S.grp]),rest=[...Object.keys(T),...Object.keys(X)].filter(k=>!have.has(k));
- $('#tray').hidden=!edit;$('#tray p').textContent=rest.length?'뺀 버튼. 누르면 다시 들어가요.':'버튼의 −를 누르면 여기로 빠져요.';
+ $('#tray').hidden=!edit;$('#tray p').textContent=_(rest.length?'뺀 버튼. 누르면 다시 들어가요.':'버튼의 −를 누르면 여기로 빠져요.');
  $('#tray div').innerHTML=rest.map(k=>`<button data-add="${k}">${ic(k==='vol'?'note':k==='bri'?'sun':k==='media'?'play':k)}${X[k]||T[k][0]}</button>`).join('');
  paint();media();
 }
 function paint(){
  $$('#g [data-k]').forEach(b=>{const k=b.dataset.k,o=k==='snd'?S.snd<2:k==='pad'?S.mode>0:!!S.on[k];b.classList.toggle('on',o);b.setAttribute('aria-pressed',o);
   if(k==='snd'){b.querySelector('use').setAttribute('href','#i-'+snds[S.snd][0]);b.setAttribute('aria-label',snds[S.snd][1]);const l=b.querySelector('.lb');if(l)l.textContent=snds[S.snd][1]}
-  if(k==='pad'&&b.querySelector('small'))b.querySelector('small').textContent=S.mode?modes[S.mode]:'루틴';
-  if(k==='wifi'&&b.querySelector('small')){const m=b.querySelector('small');m.textContent=o?ssid||'켜짐':'꺼짐';m.classList.toggle('blue',o)}});
+  if(k==='pad'&&b.querySelector('small'))b.querySelector('small').textContent=S.mode?modes[S.mode]:_('루틴');
+  if(k==='wifi'&&b.querySelector('small')){const m=b.querySelector('small');m.textContent=o?ssid||_('켜짐'):_('꺼짐');m.classList.toggle('blue',o)}});
  $$('.v').forEach(v=>{const x=S[v.dataset.v];v.querySelector('i').style[v.matches('.hz')?'width':'height']=x+'%';v.setAttribute('aria-valuenow',Math.round(x));v.querySelector('svg').style.color=x<16&&S.on.moon?'#fff':''});
  $$('.panel').forEach(p=>p.classList.toggle('light',!S.on.moon));
  
@@ -202,7 +204,7 @@ function paint(){
 }
 const cl=(x,a,b)=>Math.min(b,Math.max(a,x));
 const f=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-function media(){const t=tracks[tk];const o=outs.find(x=>x.on);$$('.card').forEach(c=>{c.querySelector('header .on').textContent=o?o.name:'이 기기';c.querySelector('strong').textContent=t[0]+(t[1]?'  •  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';c.querySelector('.seek i').style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));const s=c.querySelectorAll('.tm span');s[0].textContent=f(pos);s[1].textContent=f(t[2]);const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',playing?'일시정지':'재생')}})}
+function media(){const t=tracks[tk];const o=outs.find(x=>x.on);$$('.card').forEach(c=>{c.querySelector('header .on').textContent=o?o.name:_('이 기기');c.querySelector('strong').textContent=t[0]+(t[1]?'  •  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';c.querySelector('.seek i').style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));const s=c.querySelectorAll('.tm span');s[0].textContent=f(pos);s[1].textContent=f(t[2]);const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',_(playing?'일시정지':'재생'))}})}
 const nxt=()=>Native.media('next',0);
 setInterval(()=>{if(playing){pos++;if(pos>tracks[0][2])pos=tracks[0][2];media()}},1000);
 
@@ -296,9 +298,9 @@ $('#set').onclick=()=>{const h=$('#setS').hidden=!$('#setS').hidden;$('#set').se
 $$('[data-n]').forEach(b=>b.onclick=()=>Native.act(b.dataset.n));
 $('#reset').onclick=()=>{const d=D();S.items=d.items;S.grp=d.grp;build();say('처음 배치로 되돌렸어요')};
 let N=[],access=true;const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const when=t=>{const d=new Date(t),h=d.getHours();return(h<12?'오전 ':'오후 ')+(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
-const empty=()=>{$('#none').hidden=!!$('.nt');$('#none').textContent=access?'알림이 없어요':'나무패널 설정에서 알림 접근을 켜 주세요'};
-const row=n=>`<div class="pill nt${open.has(n.key)?' x':''}" data-key="${esc(n.key)}" data-c="${n.clear?1:''}"><span class="a">${n.icon?`<img alt="" src="${n.icon}">`:ic('msg')}</span><div><b>${esc(n.title)}</b><small>${when(n.time)}</small><p>${esc(n.text)}</p></div><button aria-label="펼치기">${ic('dn')}</button></div>`;
+const when=t=>{const d=new Date(t),h=d.getHours();return _(h<12?'오전':'오후')+' '+(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
+const empty=()=>{$('#none').hidden=!!$('.nt');$('#none').textContent=_(access?'알림이 없어요':'Namu Panel 설정에서 알림 접근을 켜 주세요')};
+const row=n=>`<div class="pill nt${open.has(n.key)?' x':''}" data-key="${esc(n.key)}" data-c="${n.clear?1:''}"><span class="a">${n.icon?`<img alt="" src="${n.icon}">`:ic('msg')}</span><div><b>${esc(n.title)}</b><small>${when(n.time)}</small><p>${esc(n.text)}</p></div><button aria-label="${_('펼치기')}">${ic('dn')}</button></div>`;
 const open=new Set();let shown='';
 const fill=()=>{if(nt)return;const h=N.map(row).join('');if(h!==shown){shown=h;$('#nl').innerHTML=h}empty()};
 const gone=(t,d)=>{t.style.transform=`translateX(${d*110}%)`;t.style.opacity=0;setTimeout(()=>{t.remove();shown='';empty();Native.noti('dismiss',t.dataset.key)},200)};
@@ -310,14 +312,14 @@ $('#nl').addEventListener('pointerup',e=>{if(nt){const d=e.clientX-nx;Math.abs(d
 $('#nl').addEventListener('pointercancel',()=>{if(nt)nt.style.transform='';nt=null});
 $('#clr').onclick=()=>$$('.nt').filter(t=>t.dataset.c).forEach((t,i)=>setTimeout(gone,i*50,t,1));$('#back').onclick=()=>Native.act('noti');
 
-const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
+const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=JA?`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}曜日`:`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
 const fit=()=>{const p=$('.panel.open');if(!p)return;const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();Native.size(Math.ceil(l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b))};
 function sync(){let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
- if(Date.now()-busy>1200){S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:['재생 중인 미디어 없음','',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
+ if(Date.now()-busy>1200){S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
 const outV=document.createElement('div');outV.id='outV';let outH='';
 function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
- outV.innerHTML=`<div class="top"><button data-back aria-label="뒤로">${ic('back')}</button><b>미디어 출력</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨'}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}블루투스 기기 연결</button><button class="lk" data-a="cast">${ic('cast')}TV·다른 화면으로 보내기</button><button class="lk" data-a="outsys">${ic('hub')}시스템 출력 선택 창</button>`;paint()}
+ outV.innerHTML=`<div class="top"><button data-back aria-label="${_('뒤로')}">${ic('back')}</button><b>${_('미디어 출력')}</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${_(o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨')}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}${_('블루투스 기기 연결')}</button><button class="lk" data-a="cast">${ic('cast')}${_('TV·다른 화면으로 보내기')}</button><button class="lk" data-a="outsys">${ic('hub')}${_('시스템 출력 선택 창')}</button>`;paint()}
 function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
 window.NP={open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)+'px';sync()},sync,closed(){outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);

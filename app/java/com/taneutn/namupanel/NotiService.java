@@ -23,6 +23,7 @@ public class NotiService extends NotificationListenerService {
     for (StatusBarNotification n : all()) {
       try {
         Notification x = n.getNotification();
+        if (n.getPackageName().equals(s.getPackageName())) continue;
         if ((x.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || Notification.CATEGORY_TRANSPORT.equals(x.category)) continue;
         CharSequence t = x.extras.getCharSequence(Notification.EXTRA_TITLE), b = x.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if (b == null) b = x.extras.getCharSequence(Notification.EXTRA_TEXT);

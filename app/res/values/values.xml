@@ -1,5 +1,5 @@
 <resources>
-  <string name="desc">화면 맨 위에서 쓸어내리면 나무패널을 엽니다. 원래 시스템 패널이 열리면 대신 닫습니다. 시스템 블러가 없는 기기에서는 패널을 열 때 화면을 한 번 찍어 흐린 배경으로 쓰고, 저장하거나 보내지 않습니다.</string>
+  <string name="desc">화면 맨 위에서 쓸어내리면 Namu Panel을 엽니다. 원래 시스템 패널이 열리면 대신 닫습니다. 시스템 블러가 없는 기기에서는 패널을 열 때 화면을 한 번 찍어 흐린 배경으로 쓰고, 저장하거나 보내지 않습니다.</string>
   <style name="App" parent="android:Theme.DeviceDefault.NoActionBar"/>
   <style name="Panel" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
     <item name="android:windowBackground">@android:color/transparent</item>

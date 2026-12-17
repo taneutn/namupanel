@@ -36,11 +36,13 @@ public class MainActivity extends Activity {
       if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent c = i.getParcelableExtra(Intent.EXTRA_INTENT); i.setAction(null);
         if (c != null) startActivity(c);
-      } else if (st != PackageInstaller.STATUS_SUCCESS && st != -99) { i.setAction(null); draw(); say("설치하지 못했어요: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)); }
+      } else if (st != PackageInstaller.STATUS_SUCCESS && st != -99) { i.setAction(null); draw(); say(t("설치하지 못했어요") + ": " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)); }
     }
   }
 
-  TextView text(String s, float size, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); return t; }
+  String t(String s) { return Lang.t(this, s); }
+  void copy(String s) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", s)); Toast.makeText(this, t("복사했어요"), Toast.LENGTH_SHORT).show(); }
+  TextView text(String s, float size, int color) { TextView t = new TextView(this); t.setText(t(s)); t.setTextSize(size); t.setTextColor(color); return t; }
   GradientDrawable round(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(26)); return g; }
   LinearLayout card(String title) {
     TextView h = text(title, 14, 0xFFA9B5B6); h.setPadding(dp(14), dp(22), 0, dp(8)); box.addView(h);
@@ -61,7 +63,7 @@ public class MainActivity extends Activity {
   void draw() {
     CharSequence old = status == null ? null : status.getText();
     box.removeAllViews();
-    box.addView(text("나무패널", 34, Color.WHITE));
+    box.addView(text("Namu Panel", 34, Color.WHITE));
     LinearLayout p = card("권한");
     boolean acc = PanelService.self != null, no = NotiService.self != null, ws = Settings.System.canWrite(this);
     boolean dnd = getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
@@ -77,25 +79,31 @@ public class MainActivity extends Activity {
       else requestPermissions(f ? new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"} : new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, 1); });
     row(p, "앱 정보", "접근성이 막혀 있으면 오른쪽 위 메뉴에서 ‘제한된 설정 허용’", "열기", true, v -> go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
     row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
-      getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", "adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"));
-      Toast.makeText(this, "복사했어요", Toast.LENGTH_SHORT).show(); });
+      copy("adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"); });
     LinearLayout g = card("동작");
     boolean strip = pref().getBoolean("strip", true);
-    row(g, "쓸어내려 열기", "끄면 나무패널을 쓰지 않고 원래 패널만 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
+    row(g, "쓸어내려 열기", "끄면 Namu Panel을 쓰지 않고 원래 패널만 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
       pref().edit().putBoolean("strip", !strip).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
     boolean orig = pref().getBoolean("orig", false);
     row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); draw(); });
+    row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
+      .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
+    String seen = pref().getString("seen", "");
+    if (!seen.isEmpty()) row(g, "감지 기록", "원래 패널이 계속 나오면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
+    String lg = Lang.pref(this);
+    row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
+      .setItems(new String[]{t("자동"), "한국어", "日本語"}, (d, i) -> { pref().edit().putString("lang", i == 0 ? "" : i == 1 ? "ko" : "ja").apply(); status = null; if (PanelService.self != null) PanelService.self.relang(); draw(); }).show());
     int bl = pref().getInt("blur", 20);
     row(g, "배경 흐림", "패널 뒤 화면을 흐리게. 누를 때마다 바뀌어요", bl == 0 ? "끔" : bl + "%", bl > 0, v -> { pref().edit().putInt("blur", bl == 0 ? 10 : bl == 10 ? 20 : bl == 20 ? 40 : bl == 40 ? 70 : 0).apply(); draw(); });
     LinearLayout u = card("업데이트");
-    status = text(old != null ? old.toString() : "설치된 버전 " + version(), 16, Color.WHITE); status.setPadding(0, dp(12), 0, dp(12)); u.addView(status);
-    upd = new Button(this); upd.setAllCaps(false); upd.setTextSize(16); upd.setTextColor(Color.WHITE); upd.setBackground(round(0xFFD0380F)); upd.setText(found == null ? "업데이트 확인" : "내려받아 설치"); upd.setEnabled(!busy);
+    status = text(old != null ? old.toString() : t("설치된 버전") + " " + version(), 16, Color.WHITE); status.setPadding(0, dp(12), 0, dp(12)); u.addView(status);
+    upd = new Button(this); upd.setAllCaps(false); upd.setTextSize(16); upd.setTextColor(Color.WHITE); upd.setBackground(round(0xFFD0380F)); upd.setText(t(found == null ? "업데이트 확인" : "내려받아 설치")); upd.setEnabled(!busy);
     upd.setOnClickListener(v -> { if (found == null) check(); else install(); });
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52)); lp.bottomMargin = dp(12); u.addView(upd, lp);
   }
   PackageInfo info() { try { return getPackageManager().getPackageInfo(getPackageName(), 0); } catch (Exception e) { throw new RuntimeException(e); } }
   String version() { return info().versionName; }
-  void say(String s) { status.setText(s); }
+  void say(String s) { status.setText(t(s)); }
   void done(String s, JSONObject j) { runOnUiThread(() -> { busy = false; found = j; say(s); if (!isDestroyed()) draw(); }); }
 
   void check() {
@@ -103,14 +111,14 @@ public class MainActivity extends Activity {
     new Thread(() -> {
       try {
         JSONObject j = Updater.check();
-        if (j.getLong("versionCode") > info().getLongVersionCode()) done("새 버전 " + j.getString("versionName") + "\n" + j.optString("notes"), j);
-        else done("최신 버전이에요 (" + version() + ")", null);
-      } catch (Exception e) { done("확인하지 못했어요: " + e.getMessage(), null); }
+        if (j.getLong("versionCode") > info().getLongVersionCode()) done(t("새 버전") + " " + j.getString("versionName") + "\n" + (Lang.isJa(this) ? j.optString("notes_ja", j.optString("notes")) : j.optString("notes")), j);
+        else done(t("최신 버전이에요") + " (" + version() + ")", null);
+      } catch (Exception e) { done(t("확인하지 못했어요") + ": " + e.getMessage(), null); }
     }).start();
   }
   void install() {
-    if (!getPackageManager().canRequestPackageInstalls()) { Toast.makeText(this, "이 앱의 설치를 허용한 뒤 다시 눌러 주세요", Toast.LENGTH_LONG).show(); go(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true); return; }
+    if (!getPackageManager().canRequestPackageInstalls()) { Toast.makeText(this, t("이 앱의 설치를 허용한 뒤 다시 눌러 주세요"), Toast.LENGTH_LONG).show(); go(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true); return; }
     JSONObject j = found; busy = true; upd.setEnabled(false); say("내려받는 중…");
-    new Thread(() -> { try { Updater.install(this, j); done("설치 화면에서 ‘업데이트’를 눌러 주세요", j); } catch (Exception e) { done("업데이트하지 못했어요: " + e.getMessage(), j); } }).start();
+    new Thread(() -> { try { Updater.install(this, j); done("설치 화면에서 ‘업데이트’를 눌러 주세요", j); } catch (Exception e) { done(t("업데이트하지 못했어요") + ": " + t(String.valueOf(e.getMessage())), j); } }).start();
   }
 }
