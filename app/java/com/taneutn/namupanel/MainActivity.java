@@ -127,6 +127,11 @@ public class MainActivity extends Activity {
     String lg = Lang.pref(this);
     row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
       .setItems(new String[]{t("자동"), "한국어", "日本語"}, (d, i) -> { pref().edit().putString("lang", i == 0 ? "" : i == 1 ? "ko" : "ja").apply(); status = null; if (PanelService.self != null) PanelService.self.relang(); draw(); }).show());
+    boolean pop = pref().getBoolean("pop", false) && sec;
+    row(g, "Namu 알림 팝업", "새 알림이 오면 원래 팝업 대신 잠깐 떴다가 사라져요", pop ? "켜짐" : "꺼짐", pop, v -> {
+      if (!sec) { new AlertDialog.Builder(this).setTitle(t("ADB 권한이 필요해요")).setMessage(t("원래 팝업을 끄려면 이 권한이 있어야 해요. 컴퓨터에서 명령어를 한 번만 실행하면 되고, 재부팅해도 유지돼요. Shizuku를 연결해도 자동으로 켜져요."))
+        .setPositiveButton(t("명령어 복사"), (d, i) -> copy("adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS")).setNegativeButton(t("닫기"), null).show(); return; }
+      pref().edit().putBoolean("pop", !pop).apply(); if (PanelService.self != null) PanelService.self.applyPop(true); draw(); });
     int mw = pref().getInt("mid", 20), th = pref().getInt("tall", 0);
     row(g, "가운데 구간", "마지막에 쓴 창이 가운데에 열리는 너비. 왼쪽은 알림창, 오른쪽은 퀵패널이에요", mw == 0 ? "없음" : mw + "%", mw > 0, v -> { pref().edit().putInt("mid", mw == 20 ? 34 : mw == 34 ? 0 : 20).apply(); draw(); });
     row(g, "쓸어내리는 높이", "넓히면 시작하기 쉽지만 그만큼 앱 위쪽이 안 눌려요", th == 0 ? "기본" : th == 10 ? "넓게" : "더 넓게", true, v -> { pref().edit().putInt("tall", th == 0 ? 10 : th == 10 ? 20 : 0).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });

@@ -48,7 +48,10 @@ public class PanelService extends AccessibilityService {
     boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "クイック設定", "コントロールセンター", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
     boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "通知シェード", "通知パネル", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
     if (!q && !n) { if (s.length() > 4) pref().edit().putString("seen", (e.getClassName() + " " + s).substring(0, Math.min(160, (e.getClassName() + " " + s).length()))).apply(); return; }
-    long now = SystemClock.uptimeMillis(); boolean again = now < mute; mute = now + 900; hush();
+    long now = SystemClock.uptimeMillis();
+    // 손을 대지 않았는데 방금 알림이 왔다면, 원래 알림창이 열린 게 아니라 알림 팝업이 뜬 것이다
+    if (now - downAt > 8000 && now - NotiService.postedAt < 6000) return;
+    boolean again = now < mute; mute = now + 900; hush();
     if (!again) log("event " + (q ? "qs" : "shade"));
     if (again || want || dlg != null && dlg.isShowing()) return;
     // 시스템이 손짓을 가로챈 경우: 어느 쪽인지는 실제로 손가락이 닿은 자리로 정한다
@@ -58,6 +61,23 @@ public class PanelService extends AccessibilityService {
   }
   static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
   String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
+  final Popup popup = new Popup(this);
+  boolean popOn() { return pref().getBoolean("pop", false) && canSec(); }
+  /** 새 알림이 왔을 때. 원래 팝업을 꺼 둔 경우에만 대신 보여 준다. */
+  void peek(StatusBarNotification n) {
+    if (self != this || !popOn() || dlg != null && dlg.isShowing() || getSystemService(KeyguardManager.class).isKeyguardLocked() || !getSystemService(PowerManager.class).isInteractive()) return;
+    popup.show(n);
+  }
+  /** 원래 알림 팝업을 끄거나 되돌린다. 나무패널이 멈추면 반드시 되돌린다. */
+  void applyPop(boolean alive) {
+    if (!canSec()) return; boolean off = alive && pref().getBoolean("pop", false);
+    try { if (off || pref().getBoolean("popSet", false)) { Settings.Global.putInt(getContentResolver(), "heads_up_notifications_enabled", off ? 0 : 1); pref().edit().putBoolean("popSet", off).apply(); } } catch (Exception e) { Log.e("namupanel", "pop", e); }
+    if (!off) popup.hide();
+  }
+  void openNoti(StatusBarNotification n) {
+    PendingIntent p = n.getNotification().contentIntent != null ? n.getNotification().contentIntent : n.getNotification().fullScreenIntent;
+    if (p != null) try { fire(p); if ((n.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0 && NotiService.self != null) NotiService.self.cancelNotification(n.getKey()); } catch (Exception e) { Log.e("namupanel", "open", e); }
+  }
   long hushUntil; boolean touching;
   /** 손가락이 닿아 있는 동안과 정한 시간까지 원래 패널을 계속 닫는다. 천천히 내리면 원래 패널이 손가락을 따라 다시 내려오기 때문이다. */
   final Runnable hushNow = this::hushLoop;
@@ -89,7 +109,7 @@ public class PanelService extends AccessibilityService {
         if (x != null) beamMax = x; beam = Math.min(beamMax, pref().getInt("beam", d == null ? 1 : d));
       }
     } catch (Exception ignored) { }
-    front(); strip();
+    front(); strip(); applyPop(true);
     getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
     Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
     IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
@@ -100,7 +120,7 @@ public class PanelService extends AccessibilityService {
   CameraManager.TorchCallback torchCb;
   void clean() {
     ui.removeCallbacksAndMessages(null);
-    if (self != null) { if (torchCb != null) getSystemService(CameraManager.class).unregisterTorchCallback(torchCb); getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
+    if (self != null) { popup.hide(); applyPop(false); if (torchCb != null) getSystemService(CameraManager.class).unregisterTorchCallback(torchCb); getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
     scanStop(); self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -285,7 +305,7 @@ public class PanelService extends AccessibilityService {
   /** 지금 cur/mid 위치로 연다. 이미 열려 있으면 닫히는 움직임과 겹쳐 새 자리에서 열린다. */
   void open() {
     if (bar == null) return;
-    want = true; front();
+    want = true; front(); popup.hide();
     if (web == null) { make(); return; }
     if (!loaded) return;
     boolean again = dlg.isShowing();
