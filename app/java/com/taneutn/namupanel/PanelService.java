@@ -278,7 +278,7 @@ public class PanelService extends AccessibilityService {
     }
     try { dlg.show(); js("NP.shown()"); } catch (Exception e) { Log.e("namupanel", "show", e); }
   }
-  int width(String id) { return Math.min(dp(id.equals("q") ? 440 : 580), screen().x - 2 * dp(12)); }
+  int width(String id) { return Math.min(dp(440), screen().x - 2 * dp(12)); }
   int height() { return Math.min(wantH > 0 ? wantH : dp(600), screen().y - statusH() - dp(32)); }
   void resize() {
     if (dlg == null || !dlg.isShowing()) return;

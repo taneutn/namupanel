@@ -100,6 +100,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 #none{text-align:center;color:var(--sub);padding:18px 0}
 .panel,.mid .panel{position:static;left:0;width:100%;max-height:100vh;background:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;transition:none}.panel{touch-action:pan-y}.panel:not(.open){display:none}
 .nt .a img{width:100%;height:100%;border-radius:19px}.card{background-size:cover;background-position:center}
+#n.open{display:flex;flex-direction:column;height:100vh;overflow:hidden}#n>*{flex:none}#n>#nl{flex:1 1 0;overflow:hidden auto;scrollbar-width:none;border-radius:30px;overscroll-behavior:contain}#n.outing>#outV{flex:1 1 0;overflow-y:auto;align-content:start;scrollbar-width:none}#n .card{margin-bottom:14px}#n>#none:not([hidden]){margin:0;position:absolute;left:0;right:0;top:55%}
 #black{position:fixed;inset:0;background:#000;z-index:40;color:#777;width:100%}
 </style>
 <section id="n" class="panel" aria-label="알림창">
@@ -275,14 +276,14 @@ const show=(id,mid)=>{if(edit)setEdit(false);if(id){last=id;if(mid!==undefined)d
 // 패널 안 쓸기: 좌우는 창 전환, 아래는 묶음 확장, 위는 접기/닫기
 const far=()=>Native.screenWidth()/devicePixelRatio*.7;
 for(const id of['q','n']){const p=$('#'+id);let a=null;
- const st=(x,y,t)=>{const f=t.closest('#five');a=edit||t.closest('.v,.seek,input,#outV')?null:{x,y,top:p.scrollTop<=1,fit:p.scrollHeight<=p.clientHeight+2,gs:f&&ex&&f.scrollHeight>f.clientHeight+2}};
+ const st=(x,y,t)=>{const f=$('#five'),g=id==='q'&&!!t.closest('.it')?.contains(f),b=id==='n'?t.closest('#nl'):p;a=edit||t.closest('.v,.seek,input,#outV')?null:{x,y,g,fit:!b||b.scrollHeight<=b.clientHeight+2,end:!t.closest('#five')||f.scrollTop+f.clientHeight>=f.scrollHeight-2}};
  // 좌우 전환은 화면 너비의 70% 넘게 끌고 손을 뗐을 때만
  const mv=(x,y)=>{if(!a)return;const dx=x-a.x,dy=y-a.y;a.dx=dx;
   if(a.h||Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.5){a.h=true;return}
   if(!(Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.5))return;const s=a;a=null;
-  if(s.gs)return;
-  if(dy>0){if(id==='q'&&s.top&&!ex&&S.grp.length>5)expand(true);else return}
-  else if(id==='q'&&ex)expand(false);
+  // 펼치고 접기는 가운데 아이콘 묶음 위에서 쓸었을 때만
+  if(dy>0){if(s.g&&!ex&&S.grp.length>5)expand(true);else return}
+  else if(s.g&&ex){if(!s.end)return;expand(false)}
   else if(s.fit)show(null);else return;
   sw=Infinity};
  const en=()=>{if(a&&a.h){sw=performance.now();if(id==='q'?a.dx<=-far():a.dx>=far())show(id==='q'?'n':'q')}a=null;if(sw===Infinity)sw=performance.now()};
@@ -314,7 +315,9 @@ $('#nl').addEventListener('pointercancel',()=>{if(nt)nt.style.transform='';nt=nu
 $('#clr').onclick=()=>$$('.nt').filter(t=>t.dataset.c).forEach((t,i)=>setTimeout(gone,i*50,t,1));$('#back').onclick=()=>Native.act('noti');
 
 const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=JA?`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}曜日`:`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
-const fit=()=>{const p=$('.panel.open');if(!p)return;const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();Native.size(Math.ceil((l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b)*devicePixelRatio))};
+let qH=680;try{qH=+localStorage.qH||680}catch{}
+// 알림창은 퀵패널과 같은 크기로 두고, 알림이 많으면 안에서 스크롤한다
+const fit=()=>{const p=$('.panel.open');if(!p)return;if(p.id==='n')return Native.size(Math.ceil(qH*devicePixelRatio));const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();const h=l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b;if(!ex&&!edit&&$('#setS').hidden&&!p.classList.contains('outing')){qH=h;try{localStorage.qH=h}catch{}}Native.size(Math.ceil(h*devicePixelRatio))};
 function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,800);return}let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
  if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
