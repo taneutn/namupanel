@@ -7,10 +7,12 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import org.json.JSONObject;
+import rikka.shizuku.Shizuku;
 
 /** 설정 창: 권한, 동작 설정, 수동 업데이트 확인. */
 public class MainActivity extends Activity {
@@ -20,6 +22,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    Handler h = new Handler(getMainLooper()); Shizuku.addBinderReceivedListener(on, h); Shizuku.addBinderDeadListener(off, h); Shizuku.addRequestPermissionResultListener(res, h);
     IntentFilter f = new IntentFilter("com.taneutn.namupanel.INSTALLED");
     if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(result, f, RECEIVER_NOT_EXPORTED); else registerReceiver(result, f);
     ScrollView sv = new ScrollView(this); sv.setBackgroundColor(0xFF101415); sv.setFitsSystemWindows(true);
@@ -45,8 +48,17 @@ public class MainActivity extends Activity {
       } else if (st != PackageInstaller.STATUS_SUCCESS) say(t("설치하지 못했어요") + ": " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
     }
   };
-  @Override protected void onDestroy() { unregisterReceiver(result); super.onDestroy(); }
+  @Override protected void onDestroy() { unregisterReceiver(result); Shizuku.removeBinderReceivedListener(on); Shizuku.removeBinderDeadListener(off); Shizuku.removeRequestPermissionResultListener(res); super.onDestroy(); }
 
+  static final String SZ = "moe.shizuku.privileged.api";
+  final Shizuku.OnBinderReceivedListener on = () -> { if (status != null) draw(); };
+  final Shizuku.OnBinderDeadListener off = () -> { if (status != null) draw(); };
+  final Shizuku.OnRequestPermissionResultListener res = (c, r) -> { block(); draw(); };
+  void block() { if (PanelService.self != null) PanelService.self.applyBlock(); }
+  void open(boolean installed) {
+    Intent i = installed ? getPackageManager().getLaunchIntentForPackage(SZ) : new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + SZ));
+    if (i != null) try { startActivity(i); } catch (Exception ignored) { }
+  }
   String t(String s) { return Lang.t(this, s); }
   void copy(String s) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", s)); Toast.makeText(this, t("복사했어요"), Toast.LENGTH_SHORT).show(); }
   TextView text(String s, float size, int color) { TextView t = new TextView(this); t.setText(t(s)); t.setTextSize(size); t.setTextColor(color); return t; }
@@ -85,15 +97,21 @@ public class MainActivity extends Activity {
       if (bgl) go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
       else requestPermissions(f ? new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"} : new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, 1); });
     row(p, "앱 정보", "접근성이 막혀 있으면 오른쪽 위 메뉴에서 ‘제한된 설정 허용’", "열기", true, v -> go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
-    row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
+    boolean zi = false; try { getPackageManager().getPackageInfo(SZ, 0); zi = true; } catch (Exception ignored) { }
+    boolean zr = Shell.running(), z = Shell.ready(), zin = zi;
+    row(p, "Shizuku (선택)", z ? "Wi-Fi·블루투스·데이터 등을 패널에서 바로 켜고 꺼요" : !zi ? "설치하면 Wi-Fi·블루투스를 바로 켜고 끄고, 원래 패널도 막을 수 있어요" : zr ? "누르고 허용해 주세요" : "Shizuku 앱에서 ‘시작’을 먼저 해 주세요", z ? "연결됨" : !zi ? "설치" : zr ? "허용" : "열기", z, v -> {
+      if (zr && !z) { try { Shizuku.requestPermission(5); } catch (Throwable e) { open(zin); } } else open(zin); });
+    if (!z) row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
       copy("adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"); });
     LinearLayout g = card("동작");
     boolean strip = pref().getBoolean("strip", true);
     row(g, "쓸어내려 열기", "끄면 Namu Panel을 쓰지 않고 원래 패널만 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
-      pref().edit().putBoolean("strip", !strip).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
+      pref().edit().putBoolean("strip", !strip).apply(); if (PanelService.self != null) PanelService.self.strip(); block(); draw(); });
     boolean orig = pref().getBoolean("orig", false);
-    row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); draw(); });
-    row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
+    row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); block(); draw(); });
+    boolean bk = pref().getBoolean("block", false);
+    if (z) row(g, "원래 패널 완전히 막기", orig || !strip ? "‘쓸어내려 열기’가 켜져 있고 ‘원래 패널 켜기’가 꺼져 있을 때만 막아요" : "잠금 화면에서는 원래 알림창을 쓸 수 있어요", bk ? "켜짐" : "꺼짐", bk, v -> { pref().edit().putBoolean("block", !bk).apply(); block(); draw(); });
+    else row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
       .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
     String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
     if (!seen.isEmpty()) row(g, "감지 기록", "문제가 있으면 복사해서 알려 주세요", "복사", true, v -> copy(seen));

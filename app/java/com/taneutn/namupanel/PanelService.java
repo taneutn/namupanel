@@ -24,6 +24,7 @@ import android.webkit.*;
 import java.io.ByteArrayOutputStream;
 import java.util.*;
 import org.json.*;
+import rikka.shizuku.Shizuku;
 
 /** 맨 위 띠에서 손짓을 받아 패널 창을 띄우고, 패널 화면(assets/index.html)의 요청을 실제 기능에 연결한다. */
 public class PanelService extends AccessibilityService {
@@ -73,11 +74,14 @@ public class PanelService extends AccessibilityService {
         @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } } }, ui);
     } catch (Exception ignored) { }
     front(); strip();
+    Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
+    IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
     ui.postDelayed(() -> { if (self == this && web == null) make(); }, 800);
   }
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
   @Override public void onDestroy() { clean(); super.onDestroy(); }
   void clean() {
+    if (self != null) { try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
     self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -95,6 +99,18 @@ public class PanelService extends AccessibilityService {
   }
   /** 언어를 바꾼 뒤 패널 화면을 새로 읽는다. */
   void relang() { close(); if (web != null) { loaded = false; web.reload(); } }
+  final Shizuku.OnBinderReceivedListener shizukuOn = this::applyBlock;
+  /** 잠금 화면에서는 원래 알림창을 쓸 수 있게 풀어 두고, 잠금을 풀면 다시 막는다. */
+  final BroadcastReceiver lock = new BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent i) { if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { if (wantBlock()) Shell.block(false); } else applyBlock(); }
+  };
+  boolean wantBlock() { return pref().getBoolean("block", false) && pref().getBoolean("strip", true) && !pref().getBoolean("orig", false); }
+  void applyBlock() {
+    if (!Shell.ready()) return;
+    Shell.grant(this);
+    if (wantBlock() && !getSystemService(KeyguardManager.class).isKeyguardLocked()) { Shell.block(true); pref().edit().putBoolean("blocked", true).apply(); }
+    else if (pref().getBoolean("blocked", false)) { Shell.block(false); if (!wantBlock()) pref().edit().putBoolean("blocked", false).apply(); }
+  }
   void drop(View v) { if (v != null) try { wm.removeView(v); } catch (Exception ignored) { } }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip();
     String k = c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp; if (k.equals(shape)) return; shape = k;
@@ -131,12 +147,14 @@ public class PanelService extends AccessibilityService {
   /** 시스템이 무시했으면 재생 중인 앱의 미디어 세션으로 다시 시도한다. */
   void checkVol() {
     int got = am().getStreamVolume(AudioManager.STREAM_MUSIC); MediaController m = got == volWant ? null : player();
-    if (m != null) try { m.setVolumeTo(volWant, 0); } catch (Exception ignored) { }
+    boolean sh = got != volWant && Shell.ready();
+    if (sh) Shell.run(null, "cmd", "media_session", "volume", "--stream", "3", "--set", String.valueOf(volWant));
+    else if (m != null) try { m.setVolumeTo(volWant, 0); } catch (Exception ignored) { }
     ui.postDelayed(() -> {
       int now = am().getStreamVolume(AudioManager.STREAM_MUSIC); volBusy = false;
       pref().edit().putString("vol", "SDK" + Build.VERSION.SDK_INT + " fg=" + fg + fgErr + " want=" + volWant + " first=" + got + " now=" + now + " fixed=" + am().isVolumeFixed()).apply();
       if (now != volWant) js("NP.volFail()");
-    }, m == null ? 0 : 250);
+    }, sh ? 900 : m == null ? 0 : 250);
   }
 
   void strip() {
@@ -412,6 +430,15 @@ public class PanelService extends AccessibilityService {
   Intent self(String action) { return new Intent(this, MainActivity.class).setAction(action); }
 
   void act(String k) {
+    ContentResolver cr = getContentResolver();
+    if (Shell.ready()) try {
+      boolean on = new JSONObject(state()).getJSONObject("on").optInt(k) == 1; String[] c = Shell.toggle(k, !on);
+      if (c != null) { Shell.run(ok -> { if (ok) { for (int d : new int[]{300, 1200, 3000}) ui.postDelayed(push, d); } else plain(k); }, c); return; }
+    } catch (Exception e) { Log.e("namupanel", k, e); }
+    plain(k);
+  }
+  /** 셸 권한 없이 할 수 있는 방법. 안 되는 것은 설정 화면을 연다. */
+  void plain(String k) {
     ContentResolver cr = getContentResolver();
     try {
       switch (k) {

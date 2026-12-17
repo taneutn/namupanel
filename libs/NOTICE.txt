@@ -1,0 +1,1 @@
+shizuku-*.jar: Shizuku API 13.1.5 (RikkaApps), MIT License. https://github.com/RikkaApps/Shizuku-API
