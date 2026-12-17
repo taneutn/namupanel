@@ -113,11 +113,14 @@ public class MainActivity extends Activity {
     if (z) row(g, "원래 패널 완전히 막기", orig || !strip ? "‘쓸어내려 열기’가 켜져 있고 ‘원래 패널 켜기’가 꺼져 있을 때만 막아요" : "잠금 화면에서는 원래 알림창을 쓸 수 있어요", bk ? "켜짐" : "꺼짐", bk, v -> { pref().edit().putBoolean("block", !bk).apply(); block(); draw(); });
     else row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
       .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
-    String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
+    String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("act", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
     if (!seen.isEmpty()) row(g, "감지 기록", "문제가 있으면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
     String lg = Lang.pref(this);
     row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
       .setItems(new String[]{t("자동"), "한국어", "日本語"}, (d, i) -> { pref().edit().putString("lang", i == 0 ? "" : i == 1 ? "ko" : "ja").apply(); status = null; if (PanelService.self != null) PanelService.self.relang(); draw(); }).show());
+    int mw = pref().getInt("mid", 20), th = pref().getInt("tall", 0);
+    row(g, "가운데 구간", "마지막에 쓴 창이 가운데에 열리는 너비. 왼쪽은 알림창, 오른쪽은 퀵패널이에요", mw == 0 ? "없음" : mw + "%", mw > 0, v -> { pref().edit().putInt("mid", mw == 20 ? 34 : mw == 34 ? 0 : 20).apply(); draw(); });
+    row(g, "쓸어내리는 높이", "넓히면 시작하기 쉽지만 그만큼 앱 위쪽이 안 눌려요", th == 0 ? "기본" : th == 10 ? "넓게" : "더 넓게", true, v -> { pref().edit().putInt("tall", th == 0 ? 10 : th == 10 ? 20 : 0).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
     int bl = pref().getInt("blur", 20);
     row(g, "배경 흐림", "패널 뒤 화면을 흐리게. 누를 때마다 바뀌어요", bl == 0 ? "끔" : bl + "%", bl > 0, v -> { pref().edit().putInt("blur", bl == 0 ? 10 : bl == 10 ? 20 : bl == 20 ? 40 : bl == 40 ? 70 : 0).apply(); draw(); });
     LinearLayout u = card("업데이트");

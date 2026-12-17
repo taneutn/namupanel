@@ -49,8 +49,12 @@ public class PanelService extends AccessibilityService {
     boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "通知シェード", "通知パネル", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
     if (!q && !n) { if (s.length() > 4) pref().edit().putString("seen", (e.getClassName() + " " + s).substring(0, Math.min(160, (e.getClassName() + " " + s).length()))).apply(); return; }
     long now = SystemClock.uptimeMillis(); boolean again = now < mute; mute = now + 900; hush();
+    if (!again) log("event " + (q ? "qs" : "shade"));
     if (again || want || dlg != null && dlg.isShowing()) return;
-    cur = q ? "q" : "n"; mid = false; ui.postDelayed(this::open, 120);
+    // 시스템이 손짓을 가로챈 경우: 어느 쪽인지는 실제로 손가락이 닿은 자리로 정한다
+    if (now - downAt < 2500 && !getSystemService(KeyguardManager.class).isKeyguardLocked()) { zone(downX); }
+    else { cur = q ? "q" : "n"; mid = false; }
+    ui.postDelayed(() -> { if (!want && (dlg == null || !dlg.isShowing())) { own = true; open(); } }, 120);
   }
   static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
   String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
@@ -74,6 +78,7 @@ public class PanelService extends AccessibilityService {
         @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } } }, ui);
     } catch (Exception ignored) { }
     front(); strip();
+    getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
     Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
     IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
     ui.postDelayed(() -> { if (self == this && web == null) make(); }, 800);
@@ -81,7 +86,7 @@ public class PanelService extends AccessibilityService {
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
   @Override public void onDestroy() { clean(); super.onDestroy(); }
   void clean() {
-    if (self != null) { try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
+    if (self != null) { getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
     self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -111,6 +116,13 @@ public class PanelService extends AccessibilityService {
     if (wantBlock() && !getSystemService(KeyguardManager.class).isKeyguardLocked()) { Shell.block(true); pref().edit().putBoolean("blocked", true).apply(); }
     else if (pref().getBoolean("blocked", false)) { Shell.block(false); if (!wantBlock()) pref().edit().putBoolean("blocked", false).apply(); }
   }
+  Point lastScr = new Point();
+  /** 접거나 펴고 돌릴 때 손짓 띠를 새 화면에 맞춘다. */
+  final android.hardware.display.DisplayManager.DisplayListener disp = new android.hardware.display.DisplayManager.DisplayListener() {
+    @Override public void onDisplayAdded(int i) { }
+    @Override public void onDisplayRemoved(int i) { }
+    @Override public void onDisplayChanged(int i) { if (i != Display.DEFAULT_DISPLAY || self == null) return; Point p = screen(); if (p.equals(lastScr)) return; lastScr = p; close(); strip(); }
+  };
   void drop(View v) { if (v != null) try { wm.removeView(v); } catch (Exception ignored) { } }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip();
     String k = c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp; if (k.equals(shape)) return; shape = k;
@@ -120,7 +132,9 @@ public class PanelService extends AccessibilityService {
   /** 화면 크기나 배율이 바뀌면 예전 배율이 남지 않게 패널 화면을 새로 만든다. */
   void scrap() { if (web == null) return; WebView w = web; web = null; dlg = null; loaded = false; if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w); w.destroy(); drop(back); back = null; soft = deep = null; }
 
-  int statusH() { int id = getResources().getIdentifier("status_bar_height", "dimen", "android"); return id > 0 ? getResources().getDimensionPixelSize(id) : dp(28); }
+  int statusH() {
+    if (Build.VERSION.SDK_INT >= 30) try { int t = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top; if (t > 0) return t; } catch (Exception ignored) { }
+    int id = getResources().getIdentifier("status_bar_height", "dimen", "android"); return id > 0 ? getResources().getDimensionPixelSize(id) : dp(28); }
   Point screen() { Point p = new Point(); wm.getDefaultDisplay().getRealSize(p); return p; }
   WindowManager.LayoutParams lp(int w, int h, int flags) {
     WindowManager.LayoutParams l = new WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -160,12 +174,13 @@ public class PanelService extends AccessibilityService {
   void strip() {
     drop(bar); bar = new View(this);
     boolean on = pref().getBoolean("strip", true);
-    barLp = lp(screen().x, on ? statusH() : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    barLp = lp(-1, on ? statusH() + dp(pref().getInt("tall", 0)) : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
     bar.setOnTouchListener(new View.OnTouchListener() {
-      float x, y; boolean hit;
+      float x, y, ly; boolean hit;
       @Override public boolean onTouch(View v, MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); y = e.getRawY(); hit = false; }
-        else if (e.getAction() == MotionEvent.ACTION_MOVE && !hit && e.getRawY() - y > dp(24)) { hit = true; pull(x / screen().x); }
+        if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); ly = y = e.getRawY(); hit = false; downX = x / screen().x; downAt = SystemClock.uptimeMillis(); }
+        else if (e.getAction() == MotionEvent.ACTION_MOVE) { ly = e.getRawY(); if (!hit && ly - y > dp(14)) { hit = true; log("swipe"); pull(downX); } }
+        else if (e.getAction() == MotionEvent.ACTION_CANCEL && !hit && ly - y > dp(3)) { hit = true; log("taken"); pull(downX); }
         else if (hit && own && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) hush();
         return true;
       } });
@@ -173,12 +188,15 @@ public class PanelService extends AccessibilityService {
   }
   /** 마지막으로 쓸어내린 것이 나무패널용이었는지. 일부러 원래 패널을 연 때는 닫지 않는다. */
   boolean own;
+  float downX; long downAt;
+  /** 왼쪽은 알림창, 오른쪽은 퀵패널, 설정한 너비의 가운데는 마지막에 쓴 창. */
+  void zone(float at) { float h = pref().getInt("mid", 20) / 200f; mid = Math.abs(at - .5f) < h; if (!mid) cur = at < .5f ? "n" : "q"; }
+  void log(String s) { pref().edit().putString("act", s + " x=" + Math.round(downX * 100) + "% sb=" + statusH() + " scr=" + screen().x).apply(); }
   void pull(float at) {
     own = false; ui.removeCallbacks(hushNow);
     if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { performGlobalAction(at < .5f ? GLOBAL_ACTION_NOTIFICATIONS : GLOBAL_ACTION_QUICK_SETTINGS); return; }
     if (at > .95f && pref().getBoolean("orig", false)) { close(); ui.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS), 60); return; }
-    mid = at >= 1 / 3f && at <= 2 / 3f;
-    if (!mid) cur = at < .5f ? "n" : "q";
+    zone(at);
     pref().edit().putString("last", cur).apply(); own = true; mute = SystemClock.uptimeMillis() + 900; open(); hush();
   }
 
