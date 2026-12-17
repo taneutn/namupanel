@@ -52,18 +52,24 @@ public class PanelService extends AccessibilityService {
     if (!again) log("event " + (q ? "qs" : "shade"));
     if (again || want || dlg != null && dlg.isShowing()) return;
     // 시스템이 손짓을 가로챈 경우: 어느 쪽인지는 실제로 손가락이 닿은 자리로 정한다
-    if (now - downAt < 2500 && !getSystemService(KeyguardManager.class).isKeyguardLocked()) { zone(downX); }
+    if (now - downAt < 8000 && !getSystemService(KeyguardManager.class).isKeyguardLocked()) { zone(downX); }
     else { cur = q ? "q" : "n"; mid = false; }
     ui.postDelayed(() -> { if (!want && (dlg == null || !dlg.isShowing())) { own = true; open(); } }, 120);
   }
   static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
   String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
-  final Runnable hushNow = () -> { if (!getSystemService(KeyguardManager.class).isKeyguardLocked()) shade(); };
-  /** 원래 패널은 손가락을 따라 다시 내려올 수 있어서, 잠깐 동안 여러 번 닫는다. */
-  void hush() {
-    if (!pref().getBoolean("strip", true)) return;
-    ui.removeCallbacks(hushNow); for (int d : new int[]{0, 100, 250, 450, 800}) ui.postDelayed(hushNow, d);
+  long hushUntil; boolean touching;
+  /** 손가락이 닿아 있는 동안과 정한 시간까지 원래 패널을 계속 닫는다. 천천히 내리면 원래 패널이 손가락을 따라 다시 내려오기 때문이다. */
+  final Runnable hushNow = this::hushLoop;
+  void hushLoop() {
+    ui.removeCallbacks(hushNow); long now = SystemClock.uptimeMillis();
+    if (getSystemService(KeyguardManager.class).isKeyguardLocked() || !pref().getBoolean("strip", true)) return;
+    shade();
+    if (touching && now - downAt < 15000 || now < hushUntil) ui.postDelayed(hushNow, 150);
   }
+  /** 원래 패널은 손가락을 따라 다시 내려올 수 있어서, 잠깐 동안 여러 번 닫는다. */
+  void hush() { hush(900); }
+  void hush(long ms) { hushUntil = Math.max(hushUntil, SystemClock.uptimeMillis() + ms); hushLoop(); }
   void shade() {
     if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
     else try { sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); } catch (Exception ignored) { }
@@ -207,10 +213,14 @@ public class PanelService extends AccessibilityService {
     bar.setOnTouchListener(new View.OnTouchListener() {
       float x, y, ly; boolean hit;
       @Override public boolean onTouch(View v, MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); ly = y = e.getRawY(); hit = false; downX = x / screen().x; downAt = SystemClock.uptimeMillis(); }
-        else if (e.getAction() == MotionEvent.ACTION_MOVE) { ly = e.getRawY(); if (!hit && ly - y > dp(14)) { hit = true; log("swipe"); pull(downX); } }
-        else if (e.getAction() == MotionEvent.ACTION_CANCEL && !hit && (ly - y > dp(3) || y < dp(6))) { hit = true; log("taken"); pull(downX); }
-        else if (hit && own && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) hush();
+        if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); ly = y = e.getRawY(); hit = false; downX = x / screen().x; downAt = SystemClock.uptimeMillis(); touching = true; }
+        else if (e.getAction() == MotionEvent.ACTION_MOVE) { ly = e.getRawY(); if (!hit && ly - y > dp(5)) { hit = true; log("swipe"); pull(downX); } }
+        else if (e.getAction() == MotionEvent.ACTION_CANCEL) {
+          // 시스템이 가져가면 손을 언제 떼는지 알 수 없으므로 넉넉히 닫는다
+          touching = false; boolean late = !hit && (ly - y >= dp(1) || y < dp(6)); if (late) { hit = true; log("taken"); pull(downX); }
+          if (hit && own) hush(5000);
+        }
+        else if (e.getAction() == MotionEvent.ACTION_UP) { touching = false; if (hit && own) hush(); }
         return true;
       } });
     try { wm.addView(bar, barLp); } catch (Exception e) { Log.e("namupanel", "strip", e); bar = null; ui.postDelayed(() -> { if (self == this && bar == null) strip(); }, 2000); }
@@ -225,7 +235,7 @@ public class PanelService extends AccessibilityService {
     float h = pref().getInt("mid", 20) / 200f; mid = Math.abs(at - .5f) < h; if (!mid) cur = at < .5f ? "n" : "q"; }
   void log(String s) { pref().edit().putString("act", s + " x=" + Math.round(downX * 100) + "% sb=" + statusH() + " scr=" + screen().x).apply(); }
   void pull(float at) {
-    own = false; ui.removeCallbacks(hushNow);
+    own = false; hushUntil = 0; ui.removeCallbacks(hushNow);
     if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { zone(at); performGlobalAction((mid ? at >= .5f : cur.equals("q")) ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS); return; }
     if (at > .95f && pref().getBoolean("orig", false)) { close(); ui.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS), 60); return; }
     zone(at);

@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "1.6.3",
-  "apk": "apk/NamuPanel-1.6.3.apk",
-  "sha256": "71aad70f5012a5caeff995499636666c2d2edfac98d042b58e977a735b3475b6",
-  "notes": "- 앱 아이콘에 namu와 mimi 이름표를 넣었습니다.\n- 편집 화면 개편과 버그 수정(1.6)이 모두 들어 있습니다.",
-  "notes_ja": "・アプリアイコンに namu と mimi の名札を付けました。\n・編集画面の改善と不具合の修正(1.6)がすべて含まれています。"
+  "versionCode": 21,
+  "versionName": "1.6.4",
+  "apk": "apk/NamuPanel-1.6.4.apk",
+  "sha256": "b00fc9ffdba42d1d8d2477c734ec4f0002ba7292d8e87f1bcdd5028fa9597e3a",
+  "notes": "- 천천히 쓸어내리면 원래 패널이 나오던 문제를 고쳤습니다.\n- Shizuku가 연결되지 않았을 때 할 일을 알려 줍니다.",
+  "notes_ja": "・ゆっくり下げると元のパネルが出る問題を修正しました。\n・Shizuku が接続されていないときに、手順を案内します。"
 }

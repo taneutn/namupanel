@@ -55,6 +55,11 @@ public class MainActivity extends Activity {
   final Shizuku.OnBinderDeadListener off = () -> { if (status != null) draw(); };
   final Shizuku.OnRequestPermissionResultListener res = (c, r) -> { block(); draw(); };
   void block() { if (PanelService.self != null) PanelService.self.applyBlock(); }
+  /** Shizuku가 실행 중이 아닐 때 할 일을 알려 준다. */
+  void guide() {
+    new AlertDialog.Builder(this).setTitle(t("Shizuku가 아직 연결되지 않았어요")).setMessage(t("1. 개발자 옵션에서 ‘무선 디버깅’을 켜요.\n2. Shizuku를 열고 처음이면 ‘페어링’을, 그다음 ‘시작’을 눌러요.\n3. Shizuku 맨 위에 ‘실행 중’이 나오면 여기로 돌아와 다시 눌러요.\n\n‘실행 중’인데도 이 창이 나오면 Shizuku가 이 안드로이드 버전에 아직 맞지 않는 거예요."))
+      .setPositiveButton(t("Shizuku 열기"), (d, i) -> open(true)).setNeutralButton(t("개발자 옵션"), (d, i) -> go(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, false)).setNegativeButton(t("닫기"), null).show();
+  }
   void open(boolean installed) {
     Intent i = installed ? getPackageManager().getLaunchIntentForPackage(SZ) : new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + SZ));
     if (i != null) try { startActivity(i); } catch (Exception ignored) { }
@@ -104,7 +109,7 @@ public class MainActivity extends Activity {
     boolean zi = false; try { getPackageManager().getPackageInfo(SZ, 0); zi = true; } catch (Exception ignored) { }
     boolean zr = Shell.running(), z = Shell.ready(), zin = zi;
     row(p, "Shizuku (선택)", z ? "Wi-Fi·블루투스·데이터 등을 패널에서 바로 켜고 꺼요" : !zi ? "설치하면 Wi-Fi·블루투스를 바로 켜고 끄고, 원래 패널도 막을 수 있어요" : zr ? "누르고 허용해 주세요" : "Shizuku 앱에서 ‘시작’을 먼저 해 주세요", z ? "연결됨" : !zi ? "설치" : zr ? "허용" : "열기", z, v -> {
-      if (zr && !z) { try { Shizuku.requestPermission(5); } catch (Throwable e) { open(zin); } } else open(zin); });
+      if (zr && !z) { try { Shizuku.requestPermission(5); } catch (Throwable e) { open(true); } } else if (z) Toast.makeText(this, t("연결됨"), Toast.LENGTH_SHORT).show(); else if (!zin) open(false); else guide(); });
     if (!z) row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
       copy("adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"); });
     LinearLayout g = card("동작");
