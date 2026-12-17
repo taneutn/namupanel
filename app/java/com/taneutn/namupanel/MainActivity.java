@@ -1,0 +1,107 @@
+package com.taneutn.namupanel;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import org.json.JSONObject;
+
+/** 설정 창: 권한, 동작 설정, 수동 업데이트 확인. */
+public class MainActivity extends Activity {
+  LinearLayout box; TextView status; Button upd; JSONObject found; boolean busy;
+
+  int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    ScrollView sv = new ScrollView(this); sv.setBackgroundColor(0xFF101415); sv.setFitsSystemWindows(true);
+    box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(20), dp(28), dp(20), dp(40));
+    sv.addView(box); setContentView(sv);
+    handle(getIntent());
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
+  @Override protected void onResume() { super.onResume(); draw(); }
+
+  void handle(Intent i) {
+    if (i == null) return;
+    if ("update".equals(i.getAction())) { i.setAction(null); draw(); check(); }
+    else if ("installed".equals(i.getAction())) {
+      int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -99);
+      if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+        Intent c = i.getParcelableExtra(Intent.EXTRA_INTENT); i.setAction(null);
+        if (c != null) startActivity(c);
+      } else if (st != PackageInstaller.STATUS_SUCCESS && st != -99) { i.setAction(null); draw(); say("설치하지 못했어요: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)); }
+    }
+  }
+
+  TextView text(String s, float size, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); return t; }
+  GradientDrawable round(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(26)); return g; }
+  LinearLayout card(String title) {
+    TextView h = text(title, 14, 0xFFA9B5B6); h.setPadding(dp(14), dp(22), 0, dp(8)); box.addView(h);
+    LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(20), dp(8), dp(20), dp(8)); l.setBackground(round(0xFF1F2628)); box.addView(l); return l;
+  }
+  void row(LinearLayout p, String t, String sub, String right, boolean ok, View.OnClickListener c) {
+    LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setMinimumHeight(dp(64)); r.setOnClickListener(c);
+    LinearLayout m = new LinearLayout(this); m.setOrientation(LinearLayout.VERTICAL);
+    m.addView(text(t, 17, Color.WHITE)); m.addView(text(sub, 13.5f, 0xFFA9B5B6)); m.setPadding(0, dp(10), dp(12), dp(10));
+    r.addView(m, new LinearLayout.LayoutParams(0, -2, 1)); r.addView(text(right, 15, ok ? 0xFF8FD6A5 : 0xFFFF8A66)); p.addView(r);
+  }
+  void go(String a, boolean pkg) {
+    try { Intent i = new Intent(a); if (pkg) i.setData(Uri.parse("package:" + getPackageName())); startActivity(i); }
+    catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+  }
+  SharedPreferences pref() { return getSharedPreferences("p", 0); }
+
+  void draw() {
+    CharSequence old = status == null ? null : status.getText();
+    box.removeAllViews();
+    box.addView(text("나무패널", 34, Color.WHITE));
+    LinearLayout p = card("권한");
+    boolean acc = PanelService.self != null, no = NotiService.self != null, ws = Settings.System.canWrite(this);
+    boolean dnd = getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
+    boolean sec = checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED;
+    row(p, "접근성 (필수)", "화면 위에서 쓸어내려 패널 열기", acc ? "켜짐" : "켜기", acc, v -> go(Settings.ACTION_ACCESSIBILITY_SETTINGS, false));
+    row(p, "알림 접근", "알림창과 미디어 조작", no ? "켜짐" : "켜기", no, v -> go("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false));
+    row(p, "시스템 설정 변경", "밝기와 자동 회전", ws ? "켜짐" : "켜기", ws, v -> go(Settings.ACTION_MANAGE_WRITE_SETTINGS, true));
+    row(p, "방해 금지 접근", "방해 금지와 무음", dnd ? "켜짐" : "켜기", dnd, v -> go(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, false));
+    row(p, "앱 정보", "접근성이 막혀 있으면 오른쪽 위 메뉴에서 ‘제한된 설정 허용’", "열기", true, v -> go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
+    row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
+      getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", "adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"));
+      Toast.makeText(this, "복사했어요", Toast.LENGTH_SHORT).show(); });
+    LinearLayout g = card("동작");
+    boolean strip = pref().getBoolean("strip", true);
+    row(g, "쓸어내려 열기", "끄면 원래 시스템 패널이 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
+      pref().edit().putBoolean("strip", !strip).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
+    LinearLayout u = card("업데이트");
+    status = text(old != null ? old.toString() : "설치된 버전 " + version(), 16, Color.WHITE); status.setPadding(0, dp(12), 0, dp(12)); u.addView(status);
+    upd = new Button(this); upd.setAllCaps(false); upd.setTextSize(16); upd.setTextColor(Color.WHITE); upd.setBackground(round(0xFFD0380F)); upd.setText(found == null ? "업데이트 확인" : "내려받아 설치"); upd.setEnabled(!busy);
+    upd.setOnClickListener(v -> { if (found == null) check(); else install(); });
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52)); lp.bottomMargin = dp(12); u.addView(upd, lp);
+  }
+  PackageInfo info() { try { return getPackageManager().getPackageInfo(getPackageName(), 0); } catch (Exception e) { throw new RuntimeException(e); } }
+  String version() { return info().versionName; }
+  void say(String s) { status.setText(s); }
+  void done(String s, JSONObject j) { runOnUiThread(() -> { busy = false; found = j; say(s); if (!isDestroyed()) draw(); }); }
+
+  void check() {
+    if (busy) return; busy = true; upd.setEnabled(false); say("확인하는 중…");
+    new Thread(() -> {
+      try {
+        JSONObject j = Updater.check();
+        if (j.getLong("versionCode") > info().getLongVersionCode()) done("새 버전 " + j.getString("versionName") + "\n" + j.optString("notes"), j);
+        else done("최신 버전이에요 (" + version() + ")", null);
+      } catch (Exception e) { done("확인하지 못했어요: " + e.getMessage(), null); }
+    }).start();
+  }
+  void install() {
+    if (!getPackageManager().canRequestPackageInstalls()) { Toast.makeText(this, "이 앱의 설치를 허용한 뒤 다시 눌러 주세요", Toast.LENGTH_LONG).show(); go(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true); return; }
+    JSONObject j = found; busy = true; upd.setEnabled(false); say("내려받는 중…");
+    new Thread(() -> { try { Updater.install(this, j); done("설치 화면에서 ‘업데이트’를 눌러 주세요", j); } catch (Exception e) { done("업데이트하지 못했어요: " + e.getMessage(), j); } }).start();
+  }
+}

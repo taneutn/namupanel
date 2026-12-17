@@ -1,0 +1,3 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/desc" android:settingsActivity="com.taneutn.namupanel.MainActivity"
+  android:accessibilityFeedbackType="feedbackGeneric" android:canRetrieveWindowContent="false"/>

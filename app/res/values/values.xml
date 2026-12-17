@@ -1,0 +1,11 @@
+<resources>
+  <string name="desc">화면 맨 위에서 쓸어내리면 나무패널을 엽니다. 화면 내용은 읽지 않습니다.</string>
+  <style name="App" parent="android:Theme.DeviceDefault.NoActionBar"/>
+  <style name="Panel" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowIsFloating">true</item>
+    <item name="android:windowMinWidthMajor">0dp</item>
+    <item name="android:windowMinWidthMinor">0dp</item>
+  </style>
+</resources>
