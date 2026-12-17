@@ -33,7 +33,7 @@ public class PanelService extends AccessibilityService {
   final Map<String, String> icons = new HashMap<>();
   WindowManager wm; View bar, warm; WindowManager.LayoutParams barLp;
   Dialog dlg; WebView web; GradientDrawable bg;
-  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 0; boolean want, jsOk, shotOk; long mute; Bitmap soft, deep; View back; android.animation.ValueAnimator grow;
+  String cur = "q"; volatile String artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 0; boolean want, jsOk, shotOk; long mute; Bitmap soft, deep; View back; android.animation.ValueAnimator grow;
 
   /** 접었다 펴거나 화면 배율을 바꿔도 맞도록, 지금 화면의 실제 배율을 읽는다. */
   float den() { if (wm == null) return getResources().getDisplayMetrics().density; DisplayMetrics m = new DisplayMetrics(); wm.getDefaultDisplay().getRealMetrics(m); return m.density; }
@@ -70,13 +70,14 @@ public class PanelService extends AccessibilityService {
   }
   @Override public void onInterrupt() { }
   @Override protected void onServiceConnected() {
-    self = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); cur = pref().getString("last", "q");
+    self = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); cur = pref().getString("last", "q"); lastScr = screen(); shape = shape(getResources().getConfiguration());
     try {
       CameraManager cm = getSystemService(CameraManager.class);
       for (String id : cm.getCameraIdList()) if (Boolean.TRUE.equals(cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) { torchId = id; break; }
-      cm.registerTorchCallback(new CameraManager.TorchCallback() {
+      torchCb = new CameraManager.TorchCallback() {
         @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } }
-        @Override public void onTorchStrengthLevelChanged(String id, int n) { if (id.equals(torchId)) { beam = n; changed(); } } }, ui);
+        @Override public void onTorchStrengthLevelChanged(String id, int n) { if (id.equals(torchId)) { beam = n; changed(); } } };
+      cm.registerTorchCallback(torchCb, ui);
       if (Build.VERSION.SDK_INT >= 33 && torchId != null) {
         CameraCharacteristics c = cm.getCameraCharacteristics(torchId); Integer x = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL), d = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL);
         if (x != null) beamMax = x; beam = Math.min(beamMax, pref().getInt("beam", d == null ? 1 : d));
@@ -90,8 +91,10 @@ public class PanelService extends AccessibilityService {
   }
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
   @Override public void onDestroy() { clean(); super.onDestroy(); }
+  CameraManager.TorchCallback torchCb;
   void clean() {
-    if (self != null) { getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
+    ui.removeCallbacksAndMessages(null);
+    if (self != null) { if (torchCb != null) getSystemService(CameraManager.class).unregisterTorchCallback(torchCb); getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
     scanStop(); self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -143,10 +146,13 @@ public class PanelService extends AccessibilityService {
     @Override public void onDisplayChanged(int i) { if (i != Display.DEFAULT_DISPLAY || self == null) return; Point p = screen(); if (p.equals(lastScr)) return; lastScr = p; close(); strip(); }
   };
   void drop(View v) { if (v != null) try { wm.removeView(v); } catch (Exception ignored) { } }
-  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip();
-    String k = c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp; if (k.equals(shape)) return; shape = k;
+  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c);
+    String k = shape(c);
+    if (k.equals(shape)) { if (dlg != null && dlg.isShowing()) { place(); changed(); } return; } // 다크 모드만 바뀌면 닫지 않고 색만 바꾼다
+    shape = k; close(); strip();
     scrap(); ui.removeCallbacks(remake); ui.postDelayed(remake, 600);
   }
+  static String shape(Configuration c) { return c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp + "/" + c.getLocales().get(0); }
   String shape = ""; final Runnable remake = () -> { if (self == this && web == null) make(); };
   /** 화면 크기나 배율이 바뀌면 예전 배율이 남지 않게 패널 화면을 새로 만든다. */
   void scrap() { if (web == null) return; WebView w = web; web = null; dlg = null; loaded = false; if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w); w.destroy(); drop(back); back = null; soft = deep = null; }
@@ -165,6 +171,7 @@ public class PanelService extends AccessibilityService {
     else l.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
   }
 
+  int briSent = -1; long briAt;
   int volWant = -1; long volAt; boolean volBusy;
   final Runnable volSet = this::applyVol, volCheck = this::checkVol;
   /** 끄는 동안 단계가 바뀔 때만, 최대 0.06초에 한 번 보낸다. */
@@ -179,11 +186,12 @@ public class PanelService extends AccessibilityService {
   }
   /** 시스템이 무시했으면 재생 중인 앱의 미디어 세션으로 다시 시도한다. */
   void checkVol() {
-    int got = am().getStreamVolume(AudioManager.STREAM_MUSIC); MediaController m = got == volWant ? null : player();
+    int aim = volWant, got = am().getStreamVolume(AudioManager.STREAM_MUSIC); MediaController m = got == volWant ? null : player();
     boolean sh = got != volWant && Shell.ready();
     if (sh) Shell.run(null, "cmd", "media_session", "volume", "--stream", "3", "--set", String.valueOf(volWant));
     else if (m != null) try { m.setVolumeTo(volWant, 0); } catch (Exception ignored) { }
     ui.postDelayed(() -> {
+      if (aim != volWant) return;
       int now = am().getStreamVolume(AudioManager.STREAM_MUSIC); volBusy = false;
       pref().edit().putString("vol", "SDK" + Build.VERSION.SDK_INT + " fg=" + fg + fgErr + " want=" + volWant + " first=" + got + " now=" + now + " fixed=" + am().isVolumeFixed()).apply();
       if (now != volWant) js("NP.volFail()");
@@ -205,17 +213,20 @@ public class PanelService extends AccessibilityService {
         else if (hit && own && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) hush();
         return true;
       } });
-    try { wm.addView(bar, barLp); } catch (Exception e) { Log.e("namupanel", "strip", e); bar = null; }
+    try { wm.addView(bar, barLp); } catch (Exception e) { Log.e("namupanel", "strip", e); bar = null; ui.postDelayed(() -> { if (self == this && bar == null) strip(); }, 2000); }
   }
   /** 마지막으로 쓸어내린 것이 나무패널용이었는지. 일부러 원래 패널을 연 때는 닫지 않는다. */
   boolean own;
   float downX; long downAt, shownAt;
   /** 왼쪽은 알림창, 오른쪽은 퀵패널, 설정한 너비의 가운데는 마지막에 쓴 창. */
-  void zone(float at) { float h = pref().getInt("mid", 20) / 200f; mid = Math.abs(at - .5f) < h; if (!mid) cur = at < .5f ? "n" : "q"; }
+  void zone(float at) {
+    if (pref().getBoolean("swap", false)) at = 1 - at;
+    if (pref().getString("split", "half").equals("one")) { mid = false; cur = at > .7f ? "q" : "n"; return; }
+    float h = pref().getInt("mid", 20) / 200f; mid = Math.abs(at - .5f) < h; if (!mid) cur = at < .5f ? "n" : "q"; }
   void log(String s) { pref().edit().putString("act", s + " x=" + Math.round(downX * 100) + "% sb=" + statusH() + " scr=" + screen().x).apply(); }
   void pull(float at) {
     own = false; ui.removeCallbacks(hushNow);
-    if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { performGlobalAction(at < .5f ? GLOBAL_ACTION_NOTIFICATIONS : GLOBAL_ACTION_QUICK_SETTINGS); return; }
+    if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { zone(at); performGlobalAction((mid ? at >= .5f : cur.equals("q")) ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS); return; }
     if (at > .95f && pref().getBoolean("orig", false)) { close(); ui.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS), 60); return; }
     zone(at);
     pref().edit().putString("last", cur).apply(); own = true; mute = SystemClock.uptimeMillis() + 900; open(); hush();
@@ -225,6 +236,7 @@ public class PanelService extends AccessibilityService {
   class Pane extends Dialog {
     boolean out, near, hit; float x, y;
     Pane(Context c) { super(c); }
+    @Override public void onBackPressed() { if (web == null || !loaded) PanelService.this.close(); else web.evaluateJavascript("NP.back()", r -> { if (!"1".equals(r)) PanelService.this.close(); }); }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
       if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
         View d = getWindow().getDecorView(); x = e.getRawX(); y = e.getRawY(); hit = false;
@@ -268,7 +280,7 @@ public class PanelService extends AccessibilityService {
     if (!loaded) return;
     boolean again = dlg.isShowing();
     if (again) dlg.dismiss(); else { drop(back); back = null; soft = deep = null; }
-    jsOk = false; shotOk = again || sysBlur() || Build.VERSION.SDK_INT < 30;
+    jsOk = false; shotOk = again || sysBlur() || level() == 0 || Build.VERSION.SDK_INT < 30;
     if (!shotOk) shoot();
     web.onResume();
     web.evaluateJavascript("NP.open('" + cur + "')", v -> { jsOk = true; ui.postDelayed(this::ready, 16); });
@@ -286,14 +298,16 @@ public class PanelService extends AccessibilityService {
           Bitmap a = null, b = null;
           try (android.hardware.HardwareBuffer h = r.getHardwareBuffer()) {
             Bitmap x = Bitmap.wrapHardwareBuffer(h, r.getColorSpace()).copy(Bitmap.Config.ARGB_8888, false);
-            Bitmap s = Bitmap.createScaledBitmap(x, Math.max(1, x.getWidth() / 8), Math.max(1, x.getHeight() / 8), true);
+            Bitmap s = Bitmap.createScaledBitmap(x, Math.max(1, x.getWidth() / 8), Math.max(1, x.getHeight() / 8), true); if (s != x) x.recycle();
             a = Glass.blur(s, Math.round(level() * .19f)); b = Glass.blur(s, Math.round(dp(panelBlur()) / 8f * .6f));
           } catch (Exception e) { Log.e("namupanel", "blur", e); }
-          Bitmap A = a, B = b; ui.post(() -> { if (want && !shotOk) { soft = A; deep = B; shotOk = true; ready(); } });
+          Bitmap A = a, B = b; ui.post(() -> { if (want && !shotOk) { soft = oldSoft = A; deep = oldDeep = B; shotAt = SystemClock.uptimeMillis(); shotOk = true; ready(); } });
         }
-        @Override public void onFailure(int c) { ui.post(() -> { shotOk = true; ready(); }); } });
+        // 연달아 열면 시스템이 거절하므로 방금 쓴 그림을 다시 쓴다
+        @Override public void onFailure(int c) { ui.post(() -> { if (want && !shotOk && SystemClock.uptimeMillis() - shotAt < 4000) { soft = oldSoft; deep = oldDeep; } shotOk = true; ready(); }); } });
     } catch (Exception e) { shotOk = true; }
   }
+  Bitmap oldSoft, oldDeep; long shotAt;
   final Runnable reveal = this::reveal;
   void reveal() {
     ui.removeCallbacks(reveal);
@@ -345,7 +359,7 @@ public class PanelService extends AccessibilityService {
     if (Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(blur ? Math.round(dp(panelBlur()) * clear) : 0);
     WindowManager.LayoutParams l = win.getAttributes(); edge(l);
     l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = R.style.Anim_p;
-    l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f * clear;
+    l.x = mid ? (p.x - w) / 2 : cur.equals("q") != pref().getBoolean("swap", false) ? p.x - w - m : m; l.y = top; l.dimAmount = .2f * clear;
     if (Build.VERSION.SDK_INT >= 31) { if (blur && level() > 0) l.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; else l.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND; l.setBlurBehindRadius(blur ? Math.round(level() * 1.5f * clear) : 0); }
     skin = deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg; skin.setAlpha(Math.round(255 * clear)); win.setBackgroundDrawable(skin); l.setTitle("Namu Panel");
     win.setAttributes(l);
@@ -541,7 +555,7 @@ public class PanelService extends AccessibilityService {
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
+        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("mute", nm().isNotificationPolicyAccessGranted()).put("swap", pref().getBoolean("swap", false)).put("split", pref().getString("split", "half")).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
@@ -650,6 +664,7 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void scanStop() { ui.post(PanelService.this::scanStop); }
     @JavascriptInterface public void pair(String a) { ui.post(() -> PanelService.this.pair(a)); }
     @JavascriptInterface public void solo(int on) { ui.post(() -> PanelService.this.solo(on == 1)); }
+    @JavascriptInterface public void opt(String k, String v) { if (k.equals("swap")) pref().edit().putBoolean("swap", v.equals("1")).apply(); else if (k.equals("split")) pref().edit().putString("split", v.equals("one") ? "one" : "half").apply(); ui.post(PanelService.this::place); }
     @JavascriptInterface public String art() { return art; }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
     @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }
@@ -661,9 +676,11 @@ public class PanelService extends AccessibilityService {
       try {
         if (k.equals("vol")) PanelService.this.vol(v);
         else if (k.equals("flash")) beam(v);
+        else if (dlg == null || !dlg.isShowing()) return;
         else if (Settings.System.canWrite(PanelService.this)) {
+          int n = Math.max(1, (int) Math.round(v * v / 10000 * 255)); if (n == briSent && SystemClock.uptimeMillis() - briAt < 1000) return; briSent = n; briAt = SystemClock.uptimeMillis();
           Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-          Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.max(1, (int) Math.round(v * v / 10000 * 255)));
+          Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, n);
         } else start(self(null));
       } catch (Exception e) { Log.e("namupanel", k, e); } }); }
     @JavascriptInterface public void media(String c, double v) { ui.post(() -> {

@@ -20,11 +20,13 @@ public class NotiService extends NotificationListenerService {
 
   static JSONArray list(PanelService s) {
     JSONArray out = new JSONArray();
-    for (StatusBarNotification n : all()) {
+    StatusBarNotification[] every = all(); java.util.Set<String> kids = new java.util.HashSet<>();
+    for (StatusBarNotification n : every) if ((n.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0) kids.add(n.getGroupKey());
+    for (StatusBarNotification n : every) {
       try {
         Notification x = n.getNotification();
         if (n.getPackageName().equals(s.getPackageName())) continue;
-        if ((x.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || Notification.CATEGORY_TRANSPORT.equals(x.category)) continue;
+        if ((x.flags & Notification.FLAG_GROUP_SUMMARY) != 0 && kids.contains(n.getGroupKey()) || Notification.CATEGORY_TRANSPORT.equals(x.category)) continue;
         CharSequence t = x.extras.getCharSequence(Notification.EXTRA_TITLE), b = x.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if (b == null) b = x.extras.getCharSequence(Notification.EXTRA_TEXT);
         if (t == null && b == null) continue;

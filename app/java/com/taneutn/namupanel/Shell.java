@@ -21,7 +21,8 @@ class Shell {
       try {
         Method m = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class); m.setAccessible(true);
         java.lang.Process p = (java.lang.Process) m.invoke(null, cmd, null, null);
-        ok = p.waitFor(6, TimeUnit.SECONDS) && p.exitValue() == 0; p.destroy();
+        // 원격 프로세스는 Process.waitFor(시간)이 제대로 동작하지 않아 전용 메서드를 쓴다
+        ok = ((rikka.shizuku.ShizukuRemoteProcess) p).waitForTimeout(6, TimeUnit.SECONDS) && p.exitValue() == 0; p.destroy();
       } catch (Throwable t) { Log.e("namupanel", "shell", t); }
       if (done != null) { boolean r = ok; new Handler(Looper.getMainLooper()).post(() -> done.accept(r)); }
     });
