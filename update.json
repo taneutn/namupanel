@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "1.6.1",
-  "apk": "apk/NamuPanel-1.6.1.apk",
-  "sha256": "859318ec369e90eeb76dd1e285bb81785f5b247d0bacf2898b2fd8eb40681384",
-  "notes": "- 앱 아이콘을 namu와 mimi 고양이로 바꿨습니다.",
-  "notes_ja": "・アプリアイコンを namu と mimi の猫に変更しました。"
+  "versionCode": 19,
+  "versionName": "1.6.2",
+  "apk": "apk/NamuPanel-1.6.2.apk",
+  "sha256": "3c9acb338a7f88b8c776098cb474897f440dddf99e94b2cda832b152456a29e3",
+  "notes": "- 앱 아이콘을 원본 namu와 mimi 얼굴에 맞춰 다시 그렸습니다.",
+  "notes_ja": "・アプリアイコンを元の namu と mimi の顔に合わせて描き直しました。"
 }
