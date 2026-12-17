@@ -70,14 +70,23 @@ public class MainActivity extends Activity {
     row(p, "알림 접근", "알림창과 미디어 조작", no ? "켜짐" : "켜기", no, v -> go("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false));
     row(p, "시스템 설정 변경", "밝기와 자동 회전", ws ? "켜짐" : "켜기", ws, v -> go(Settings.ACTION_MANAGE_WRITE_SETTINGS, true));
     row(p, "방해 금지 접근", "방해 금지와 무음", dnd ? "켜짐" : "켜기", dnd, v -> go(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, false));
+    boolean f = checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+    boolean bgl = f && (android.os.Build.VERSION.SDK_INT < 29 || checkSelfPermission("android.permission.ACCESS_BACKGROUND_LOCATION") == PackageManager.PERMISSION_GRANTED);
+    row(p, "와이파이 이름 (선택)", "안드로이드가 이름을 위치 정보로 다뤄서 위치 ‘항상 허용’이 필요해요", bgl ? "켜짐" : "켜기", bgl, v -> {
+      if (bgl) go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
+      else requestPermissions(f ? new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"} : new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, 1); });
     row(p, "앱 정보", "접근성이 막혀 있으면 오른쪽 위 메뉴에서 ‘제한된 설정 허용’", "열기", true, v -> go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
     row(p, "ADB 권한 (선택)", "위치·흑백·색상 반전을 바로 전환. 누르면 명령어를 복사해요", sec ? "켜짐" : "복사", sec, v -> {
       getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", "adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS"));
       Toast.makeText(this, "복사했어요", Toast.LENGTH_SHORT).show(); });
     LinearLayout g = card("동작");
     boolean strip = pref().getBoolean("strip", true);
-    row(g, "쓸어내려 열기", "끄면 원래 시스템 패널이 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
+    row(g, "쓸어내려 열기", "끄면 나무패널을 쓰지 않고 원래 패널만 열려요", strip ? "켜짐" : "꺼짐", strip, v -> {
       pref().edit().putBoolean("strip", !strip).apply(); if (PanelService.self != null) PanelService.self.strip(); draw(); });
+    boolean orig = pref().getBoolean("orig", false);
+    row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); draw(); });
+    int bl = pref().getInt("blur", 20);
+    row(g, "배경 흐림", "패널 뒤 화면을 흐리게. 누를 때마다 바뀌어요", bl == 0 ? "끔" : bl + "%", bl > 0, v -> { pref().edit().putInt("blur", bl == 0 ? 10 : bl == 10 ? 20 : bl == 20 ? 40 : bl == 40 ? 70 : 0).apply(); draw(); });
     LinearLayout u = card("업데이트");
     status = text(old != null ? old.toString() : "설치된 버전 " + version(), 16, Color.WHITE); status.setPadding(0, dp(12), 0, dp(12)); u.addView(status);
     upd = new Button(this); upd.setAllCaps(false); upd.setTextSize(16); upd.setTextColor(Color.WHITE); upd.setBackground(round(0xFFD0380F)); upd.setText(found == null ? "업데이트 확인" : "내려받아 설치"); upd.setEnabled(!busy);

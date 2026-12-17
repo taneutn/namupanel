@@ -32,13 +32,30 @@ public class PanelService extends AccessibilityService {
   final Map<String, String> icons = new HashMap<>();
   WindowManager wm; View bar, warm; WindowManager.LayoutParams barLp;
   Dialog dlg; WebView web; GradientDrawable bg;
-  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 600; boolean want; android.animation.ValueAnimator grow;
+  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 600; boolean want, jsOk, shotOk; long mute; Bitmap soft, deep; View back; android.animation.ValueAnimator grow;
 
   float den() { return getResources().getDisplayMetrics().density; }
   int dp(float v) { return Math.round(v * den()); }
   SharedPreferences pref() { return getSharedPreferences("p", 0); }
 
-  @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+  /** 원래 시스템 패널이 열리면 닫고 나무패널을 대신 연다. */
+  @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+    if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
+    if (!pref().getBoolean("strip", true) || pref().getBoolean("orig", false) || SystemClock.uptimeMillis() < mute || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+    String s = (e.getText() + " " + e.getContentDescription()).toLowerCase(Locale.ROOT), c = String.valueOf(e.getClassName()).toLowerCase(Locale.ROOT);
+    boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
+    boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
+    if (!q && !n) return;
+    mute = SystemClock.uptimeMillis() + 900; shade();
+    if (dlg != null && dlg.isShowing()) return;
+    cur = q ? "q" : "n"; mid = false; ui.postDelayed(this::open, 120);
+  }
+  static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
+  String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
+  void shade() {
+    if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+    else try { sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); } catch (Exception ignored) { }
+  }
   @Override public void onInterrupt() { }
   @Override protected void onServiceConnected() {
     self = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); cur = pref().getString("last", "q");
@@ -75,7 +92,7 @@ public class PanelService extends AccessibilityService {
   void strip() {
     drop(bar); bar = new View(this);
     boolean on = pref().getBoolean("strip", true);
-    barLp = lp(-1, on ? statusH() : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    barLp = lp(screen().x, on ? statusH() : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
     bar.setOnTouchListener(new View.OnTouchListener() {
       float x, y; boolean hit;
       @Override public boolean onTouch(View v, MotionEvent e) {
@@ -87,6 +104,7 @@ public class PanelService extends AccessibilityService {
   }
   void pull(float at) {
     if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { performGlobalAction(at < .5f ? GLOBAL_ACTION_NOTIFICATIONS : GLOBAL_ACTION_QUICK_SETTINGS); return; }
+    if (at > .95f && pref().getBoolean("orig", false)) { close(); ui.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS), 60); return; }
     mid = at >= 1 / 3f && at <= 2 / 3f;
     if (!mid) cur = at < .5f ? "n" : "q";
     pref().edit().putString("last", cur).apply(); open();
@@ -117,7 +135,7 @@ public class PanelService extends AccessibilityService {
       @Override public void onPageFinished(WebView v, String u) { loaded = true; if (want) open(); } });
     web.loadUrl("file:///android_asset/index.html");
     dlg = new Pane(new ContextThemeWrapper(this, R.style.Panel)); dlg.setContentView(web, new ViewGroup.LayoutParams(-1, -1)); dlg.setCanceledOnTouchOutside(true);
-    dlg.setOnDismissListener(d -> { if (web != null && !want && !dlg.isShowing()) { js("NP.closed()"); web.onPause(); } });
+    dlg.setOnDismissListener(d -> { if (web != null && !want && !dlg.isShowing()) { js("NP.closed()"); web.onPause(); drop(back); back = null; soft = deep = null; } });
     bg = new GradientDrawable(); bg.setCornerRadius(dp(44));
     Window w = dlg.getWindow(); w.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY); w.setFormat(PixelFormat.TRANSLUCENT);
     w.setBackgroundDrawable(bg); w.setGravity(Gravity.TOP | Gravity.START); 
@@ -130,16 +148,42 @@ public class PanelService extends AccessibilityService {
     want = true;
     if (web == null) { make(); return; }
     if (!loaded) return;
-    if (dlg.isShowing()) dlg.dismiss();
+    boolean again = dlg.isShowing();
+    if (again) dlg.dismiss(); else { drop(back); back = null; soft = deep = null; }
+    jsOk = false; shotOk = again || sysBlur() || Build.VERSION.SDK_INT < 30;
+    if (!shotOk) shoot();
     web.onResume();
-    web.evaluateJavascript("NP.open('" + cur + "')", v -> ui.postDelayed(reveal, 16));
-    ui.removeCallbacks(reveal); ui.postDelayed(reveal, 300);
+    web.evaluateJavascript("NP.open('" + cur + "')", v -> { jsOk = true; ui.postDelayed(this::ready, 16); });
+    ui.removeCallbacks(reveal); ui.postDelayed(reveal, 450);
+  }
+  void ready() { if (jsOk && shotOk) reveal(); }
+  boolean sysBlur() { return Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled(); }
+  int level() { return pref().getInt("blur", 20); }
+  @android.annotation.TargetApi(30) void shoot() {
+    try {
+      takeScreenshot(Display.DEFAULT_DISPLAY, Runnable::run, new TakeScreenshotCallback() {
+        @Override public void onSuccess(ScreenshotResult r) {
+          Bitmap a = null, b = null;
+          try (android.hardware.HardwareBuffer h = r.getHardwareBuffer()) {
+            Bitmap x = Bitmap.wrapHardwareBuffer(h, r.getColorSpace()).copy(Bitmap.Config.ARGB_8888, false);
+            Bitmap s = Bitmap.createScaledBitmap(x, Math.max(1, x.getWidth() / 8), Math.max(1, x.getHeight() / 8), true);
+            a = Glass.blur(s, Math.round(level() * .19f)); b = Glass.blur(s, 13);
+          } catch (Exception e) { Log.e("namupanel", "blur", e); }
+          Bitmap A = a, B = b; ui.post(() -> { if (want && !shotOk) { soft = A; deep = B; shotOk = true; ready(); } });
+        }
+        @Override public void onFailure(int c) { ui.post(() -> { shotOk = true; ready(); }); } });
+    } catch (Exception e) { shotOk = true; }
   }
   final Runnable reveal = this::reveal;
   void reveal() {
     ui.removeCallbacks(reveal);
     if (!want || dlg == null || bar == null) return;
-    want = false; place();
+    want = false; shotOk = true; place();
+    if (soft != null && back == null && level() > 0) {
+      back = new View(this); back.setBackground(new BitmapDrawable(getResources(), soft));
+      Point p = screen(); WindowManager.LayoutParams l = lp(p.x, p.y, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); l.windowAnimations = R.style.Anim_f;
+      try { wm.addView(back, l); } catch (Exception e) { back = null; }
+    }
     try { dlg.show(); } catch (Exception e) { Log.e("namupanel", "show", e); }
   }
   int width(String id) { return Math.min(dp(id.equals("q") ? 440 : 580), screen().x - 2 * dp(12)); }
@@ -157,12 +201,14 @@ public class PanelService extends AccessibilityService {
     if (dlg == null) return;
     if (grow != null) grow.cancel();
     Point p = screen(); int m = dp(12), top = statusH() + dp(4), w = width(cur);
-    Window win = dlg.getWindow(); boolean blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled();
+    Window win = dlg.getWindow(); boolean blur = sysBlur();
     bg.setColor(dark() ? (blur ? 0x8C4C5053 : 0xF2383C3F) : (blur ? 0xB0E4E8EC : 0xF5E4E8EC));
     if (Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(blur ? dp(38) : 0);
     WindowManager.LayoutParams l = win.getAttributes(); edge(l);
     l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = mid ? R.style.Anim_m : cur.equals("q") ? R.style.Anim_q : R.style.Anim_n;
-    l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f; l.setTitle("나무패널");
+    l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f;
+    if (Build.VERSION.SDK_INT >= 31) { if (blur && level() > 0) l.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; else l.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND; l.setBlurBehindRadius(blur ? Math.round(level() * 1.5f) : 0); }
+    win.setBackgroundDrawable(deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg); l.setTitle("나무패널");
     win.setAttributes(l);
   }
   void close() { want = false; if (dlg != null && dlg.isShowing()) dlg.dismiss(); }
@@ -206,6 +252,66 @@ public class PanelService extends AccessibilityService {
     return new JSONObject().put("title", t == null ? appName(c.getPackageName()) : t).put("artist", a == null ? "" : a).put("pos", pos / 1000).put("dur", Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION)) / 1000).put("playing", play).put("art", art);
   }
 
+  String ssid() {
+    try {
+      WifiManager w = getApplicationContext().getSystemService(WifiManager.class); String s = w.getConnectionInfo().getSSID();
+      if (s != null && !s.contains("unknown ssid")) return s.replaceAll("^\"|\"$", "");
+      return w.getConnectionInfo().getNetworkId() != -1 || onWifi() ? "연결됨" : "";
+    } catch (Exception e) { return ""; }
+  }
+  boolean onWifi() {
+    android.net.ConnectivityManager c = getSystemService(android.net.ConnectivityManager.class); android.net.NetworkCapabilities n = c.getNetworkCapabilities(c.getActiveNetwork());
+    return n != null && n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+  }
+
+  static String kind(int t) {
+    switch (t) {
+      case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "spk";
+      case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: case 26: case 27: return "bt";
+      case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET: case AudioDeviceInfo.TYPE_USB_HEADSET: case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_LINE_ANALOG: return "ear";
+      case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_DOCK: return "tv";
+    }
+    return null;
+  }
+  AudioDeviceInfo[] outs() { return am().getDevices(AudioManager.GET_DEVICES_OUTPUTS); }
+  /** 지금 소리가 나가는 기기의 종류와 주소. */
+  String active() {
+    if (Build.VERSION.SDK_INT >= 33) try {
+      for (AudioDeviceInfo d : am().getAudioDevicesForAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())) if (kind(d.getType()) != null) return kind(d.getType()) + d.getAddress();
+    } catch (Exception ignored) { }
+    AudioDeviceInfo s = null;
+    for (AudioDeviceInfo d : outs()) { String k = kind(d.getType()); if (k == null) continue; if (k.equals("bt") && am().isBluetoothA2dpOn()) return k + d.getAddress(); if (k.equals("spk")) { if (s == null) s = d; } else if (!k.equals("bt")) s = d; }
+    return s == null ? "" : kind(s.getType()) + s.getAddress();
+  }
+  JSONArray devices() throws JSONException {
+    JSONArray a = new JSONArray(); Set<String> seen = new HashSet<>(); String now = active();
+    String me = getResources().getConfiguration().smallestScreenWidthDp >= 600 && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ? "이 태블릿" : "이 휴대전화";
+    for (AudioDeviceInfo d : outs()) {
+      String k = kind(d.getType()); if (k == null) continue; String n = k.equals("spk") ? me : k.equals("ear") ? "유선 이어폰" : d.getProductName().toString();
+      if (!seen.add(k + n)) continue;
+      a.put(new JSONObject().put("id", k + d.getAddress()).put("kind", k).put("name", n).put("on", (k + d.getAddress()).equals(now) || k.equals("spk") && now.startsWith("spk")));
+    }
+    return a;
+  }
+  /** 스피커와 블루투스 사이는 바로 바꿔 보고, 바뀌지 않으면 시스템의 출력 선택 창을 연다. */
+  void route(String id) {
+    if (id.equals(active())) return;
+    if (!id.startsWith("spk") && !id.startsWith("bt")) { switcher(); return; }
+    try {
+      MediaRouter r = (MediaRouter) getSystemService(MEDIA_ROUTER_SERVICE); MediaRouter.RouteInfo to = null; String name = null;
+      for (AudioDeviceInfo d : outs()) if (id.equals(kind(d.getType()) + d.getAddress())) name = d.getProductName().toString();
+      if (id.startsWith("spk")) to = r.getDefaultRoute();
+      else for (int i = 0; i < r.getRouteCount(); i++) { MediaRouter.RouteInfo x = r.getRouteAt(i); if (x.getDeviceType() == MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH && (to == null || String.valueOf(x.getName()).equals(name))) to = x; }
+      if (to != null) r.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, to);
+    } catch (Exception e) { Log.e("namupanel", "route", e); }
+    ui.postDelayed(() -> { if (active().startsWith(id.substring(0, 2))) push.run(); else if (dlg != null && dlg.isShowing()) switcher(); }, 900);
+  }
+  void switcher() {
+    MediaController c = player(); String p = c == null ? getPackageName() : c.getPackageName();
+    if (Build.VERSION.SDK_INT >= 31) { close(); sendBroadcast(new Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui").putExtra("package_name", p)); }
+    else start(new Intent("com.android.settings.panel.action.MEDIA_OUTPUT").putExtra("com.android.settings.panel.extra.PACKAGE_NAME", p), new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+  }
+
   interface Q { boolean get() throws Exception; }
   static int on(Q q) { try { return q.get() ? 1 : 0; } catch (Throwable t) { return 0; } }
   boolean glob(String k) { return Settings.Global.getInt(getContentResolver(), k, 0) != 0; }
@@ -228,7 +334,7 @@ public class PanelService extends AccessibilityService {
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri))
-        .put("media", media()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
+        .put("media", media()).put("ssid", ssid()).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
@@ -283,6 +389,7 @@ public class PanelService extends AccessibilityService {
         case "wall": start(new Intent(Intent.ACTION_SET_WALLPAPER)); return;
         case "noti": set("android.settings.NOTIFICATION_SETTINGS", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"); return;
         case "system": set(Settings.ACTION_SETTINGS); return;
+        case "outsys": switcher(); return;
         case "update": start(self("update")); return;
         case "config": start(self(null)); return;
       }
@@ -310,6 +417,7 @@ public class PanelService extends AccessibilityService {
       MediaController m = player(); if (m == null) return; MediaController.TransportControls t = m.getTransportControls();
       if (c.equals("next")) t.skipToNext(); else if (c.equals("seek")) t.seekTo((long) (v * 1000)); else if (c.equals("play")) t.play(); else t.pause();
       ui.postDelayed(push, 500); }); }
+    @JavascriptInterface public void out(String id) { ui.post(() -> route(id)); }
     @JavascriptInterface public void noti(String c, String key) { ui.post(() -> {
       if (NotiService.self == null) return;
       if (c.equals("dismiss")) { NotiService.self.cancelNotification(key); return; }

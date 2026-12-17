@@ -4,7 +4,7 @@
 <title>원UI풍 퀵패널</title>
 <style>
 :root{color-scheme:dark;--red:#f03a0c}
-*{box-sizing:border-box;min-width:0}
+*,*::before,*::after{box-sizing:border-box}*{min-width:0}
 html,body{height:100%}
 body{margin:0;background:transparent;color:#fff;font:16px/1.4 sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -82,9 +82,14 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .seek{height:28px;position:relative;touch-action:none;cursor:pointer;border-radius:14px}
 .seek::before,.seek i{content:"";position:absolute;left:0;top:11px;height:6px;border-radius:3px;width:100%;background:#ffffff70}
 .seek i{background:var(--red)}
-.seek i::after{content:"";position:absolute;right:-10px;top:-7px;width:20px;height:20px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 0 10px var(--red)}
+.seek i::after{content:"";position:absolute;right:-10px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 0 10px var(--red)}
 .tm{display:flex;justify-content:space-between;font-size:14px;color:#ffffffc0}
-.ctl{display:flex;justify-content:center;gap:24px;margin-top:-8px}
+.ctl{display:flex;justify-content:center;gap:24px;margin-top:-10px}
+.card{display:flex;flex-direction:column;justify-content:space-between}.card header{align-items:center}.card .ob{width:44px;height:44px;margin:-12px -12px -12px 0;display:grid;place-items:center;border-radius:50%}
+.blue{color:#5aa9ff!important}.light .blue{color:#0b63ce!important}
+.outing>:not(#outV){display:none!important}#outV{display:grid;gap:10px}#outV .top{margin:0}#outV .top b{flex:1;font-size:22px}
+.od{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:11px 14px;border-radius:34px;text-align:left;width:100%}.od .nm{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od .nm small{display:block;font-size:14px;color:var(--sub)}.od .v{flex:1 0 100%;height:52px}
+.lk{min-height:56px;padding:0 20px;border-radius:28px;background:var(--off);text-align:left;display:flex;align-items:center;gap:14px}
 .ctl button{width:46px;height:46px;border-radius:50%;background:#ffffff30;display:grid;place-items:center}
 .nt{display:flex;gap:16px;align-items:center;padding:16px 18px;margin-bottom:10px;touch-action:pan-y;transition:transform .2s,opacity .2s}
 .nt .a{width:54px;height:54px;flex:none;border-radius:19px;display:grid;place-items:center;color:#fff}
@@ -132,6 +137,10 @@ note:'<circle class="f" cx="7.500" cy="17" r="3"/><path d="M10 17V6l3 2.500M16 9
 sun:'<circle class="f" cx="12" cy="12" r="4.500"/><path d="M12 3h0M12 21h0M3 12h0M21 12h0M5.600 5.600h0M18.400 18.400h0M18.400 5.600h0M5.600 18.400h0" stroke-width="2.400"/>',
 play:'<path class="f" d="M7 4.500l12 7.500-12 7.500z"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',next:'<path class="f" d="M5 4.500l11 7.500-11 7.500z"/><path d="M18 5v14" stroke-width="2.500"/>',
 out:'<path class="f" d="M3 8l7 4-7 4z"/><path d="M12 8.500a5 5 0 0 1 0 7M13 4a9 9 0 0 1 0 16"/>',
+spk:'<rect x="5" y="2.500" width="14" height="19" rx="3"/><circle cx="12" cy="14.500" r="3.500"/><circle class="f" cx="12" cy="6.800" r="1.400"/>',
+ear:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect class="f" x="3" y="13.500" width="5" height="7.500" rx="2"/><rect class="f" x="16" y="13.500" width="5" height="7.500" rx="2"/>',
+tv:'<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/>',
+ok:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',back:'<path d="M15 5l-7 7 7 7"/>',
 hot:'<circle class="f" cx="12" cy="12" r="2.200"/><path d="M8 16a5.500 5.500 0 1 1 8 0M5 19a10 10 0 1 1 14 0"/>',
 save:'<rect x="3" y="7" width="16" height="10" rx="2.500"/><path d="M21.500 10.500v3"/><path class="f" d="M11.500 8l-4 5h3l-.5 3.500 4-5h-3z"/>',
 loc:'<path d="M12 21.500s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12"/><circle class="f" cx="12" cy="9.500" r="2.500"/>',
@@ -154,7 +163,7 @@ const ic=k=>`<svg class="i" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 
 const T={wifi:['Wi-Fi','내 공유기'],bt:['블루투스'],torch:['손전등'],rot:['자동 회전'],air:['비행기 탑승 모드'],eq:['입체 음향'],nfc:['NFC'],data:['모바일 데이터'],cast:['스마트 뷰','화면 미러링'],hub:['스마트싱스','기기 제어'],pad:['모드','꺼짐'],snd:['소리'],moon:['다크 모드'],book:['읽기 화면'],tr:['번역'],near:['주변 기기 연결'],hot:['핫스팟'],save:['절전'],loc:['위치'],dnd:['방해 금지'],eye:['눈 편한 화면'],gray:['흑백'],inv:['색상 반전'],lock:['화면 끄기'],sync:['동기화'],wall:['배경 사진'],clear:['알림 지우기'],timer:['1분 타이머']};
 const modes=['꺼짐','게임','수면','운전'],snds=[['snd','소리'],['vib','진동'],['mute','무음']];
-const tracks=[['재생 중인 미디어 없음','',1]];let art='';
+const tracks=[['재생 중인 미디어 없음','',1]];let art='',ssid='',outs=[];
 const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};
 const D=()=>({on:{wifi:1,bt:1,rot:1,eq:1,nfc:1,data:1,moon:1,sync:1},mode:0,snd:0,vol:26,bri:75,
  items:[['wifi',3,1],['bt',1,1],['torch',1,1],['media',5,2],['five',5,1],['cast',3,1],['vol',1,2],['bri',1,2],['hub',3,1],['pad',3,1],['snd',1,1],['moon',1,1],['book',1,1],['tr',1,1],['near',3,1]],
@@ -164,7 +173,7 @@ try{const s=JSON.parse(localStorage.qp2||localStorage.qp1);if(s&&s.on){const d=D
 const save=()=>{try{localStorage.qp2=JSON.stringify(S)}catch{}};
 let mt;const say=t=>{$('#msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',2200)};
 
-const card=()=>`<div class="card"><header><span>이 휴대전화</span>${ic('out')}</header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="다음 곡">${ic('next')}</button></div></div>`;
+const card=()=>`<div class="card"><header><span class="on"></span><button class="ob" aria-label="소리 나갈 기기 선택">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="다음 곡">${ic('next')}</button></div></div>`;
 const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} 빼기">−</button>`;
 const tile=(k,w,h)=>w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ic(k)}</span><span><span class="lb">${T[k][0]}</span>${T[k][1]?`<small>${T[k][1]}</small>`:''}</span></button>`;
 const sl=(k,w,h)=>`<div class="v${w>=h?' hz':''}" data-v="${k}" role="slider" tabindex="0" aria-orientation="${w>=h?'horizontal':'vertical'}" aria-valuemin="0" aria-valuemax="100" aria-label="${X[k]}"><i></i>${ic(k==='vol'?'note':'sun')}</div>`;
@@ -185,7 +194,7 @@ function paint(){
  $$('#g [data-k]').forEach(b=>{const k=b.dataset.k,o=k==='snd'?S.snd<2:k==='pad'?S.mode>0:!!S.on[k];b.classList.toggle('on',o);b.setAttribute('aria-pressed',o);
   if(k==='snd'){b.querySelector('use').setAttribute('href','#i-'+snds[S.snd][0]);b.setAttribute('aria-label',snds[S.snd][1]);const l=b.querySelector('.lb');if(l)l.textContent=snds[S.snd][1]}
   if(k==='pad'&&b.querySelector('small'))b.querySelector('small').textContent=S.mode?modes[S.mode]:'루틴';
-  if(k==='wifi'&&b.querySelector('small'))b.querySelector('small').textContent=o?'켜짐':'꺼짐'});
+  if(k==='wifi'&&b.querySelector('small')){const m=b.querySelector('small');m.textContent=o?ssid||'켜짐':'꺼짐';m.classList.toggle('blue',o)}});
  $$('.v').forEach(v=>{const x=S[v.dataset.v];v.querySelector('i').style[v.matches('.hz')?'width':'height']=x+'%';v.setAttribute('aria-valuenow',Math.round(x));v.querySelector('svg').style.color=x<16&&S.on.moon?'#fff':''});
  $$('.panel').forEach(p=>p.classList.toggle('light',!S.on.moon));
  
@@ -193,7 +202,7 @@ function paint(){
 }
 const cl=(x,a,b)=>Math.min(b,Math.max(a,x));
 const f=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-function media(){const t=tracks[tk];$$('.card').forEach(c=>{c.querySelector('strong').textContent=t[0]+(t[1]?'  •  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';c.querySelector('.seek i').style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));const s=c.querySelectorAll('.tm span');s[0].textContent=f(pos);s[1].textContent=f(t[2]);const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',playing?'일시정지':'재생')}})}
+function media(){const t=tracks[tk];const o=outs.find(x=>x.on);$$('.card').forEach(c=>{c.querySelector('header .on').textContent=o?o.name:'이 기기';c.querySelector('strong').textContent=t[0]+(t[1]?'  •  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';c.querySelector('.seek i').style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));const s=c.querySelectorAll('.tm span');s[0].textContent=f(pos);s[1].textContent=f(t[2]);const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',playing?'일시정지':'재생')}})}
 const nxt=()=>Native.media('next',0);
 setInterval(()=>{if(playing){pos++;if(pos>tracks[0][2])pos=tracks[0][2];media()}},1000);
 
@@ -212,6 +221,10 @@ document.addEventListener('click',e=>{
  if(b=q('[data-k]'))return press(b.dataset.k);
  if(q('.pp')){playing=!playing;media();Native.media(playing?'play':'pause',0)}
  if(q('.nx'))nxt();
+ if(q('.ob'))return outView(q('.panel'));
+ if(q('[data-back]'))return outView(null);
+ if((b=q('[data-o]'))&&!q('.v')){const o=outs.find(x=>x.id===b.dataset.o);if(o&&!o.on){outs.forEach(x=>x.on=x===o);drawOut();media();Native.out(o.id)}return}
+ if(b=q('[data-a]'))return Native.act(b.dataset.a);
 });
 // 편집: 끌어서 옮기기, 모서리로 크기 조절
 {const g=$('#g');let d=null;
@@ -248,7 +261,7 @@ let busy=0,skt;
 drag('.v',(el,e)=>{const r=el.getBoundingClientRect();S[el.dataset.v]=cl(el.matches('.hz')?(e.clientX-r.left)/r.width*100:(r.bottom-e.clientY)/r.height*100,0,100);busy=Date.now();paint();Native.set(el.dataset.v,S[el.dataset.v])});
 drag('.seek',(el,e)=>{const r=el.getBoundingClientRect();pos=cl((e.clientX-r.left)/r.width,0,.999)*tracks[tk][2];busy=Date.now();media();clearTimeout(skt);skt=setTimeout(()=>Native.media('seek',pos),120)});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape')edit?setEdit(false):show(null);
+ if(e.key==='Escape')outV.isConnected?outView(null):edit?setEdit(false):show(null);
  const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key],t=e.target;if(!d||!t.matches)return;
  if(t.matches('.v')){e.preventDefault();S[t.dataset.v]=cl(S[t.dataset.v]+d*5,0,100);paint()}
  if(t.matches('.seek')){e.preventDefault();pos=cl(pos+d*10,0,tracks[tk][2]-1);media()}
@@ -259,7 +272,7 @@ const show=(id,mid)=>{if(edit)setEdit(false);if(id){last=id;if(mid!==undefined)d
 // 패널 안 쓸기: 좌우는 창 전환, 아래는 묶음 확장, 위는 접기/닫기
 const far=()=>Native.screenWidth()*.7;
 for(const id of['q','n']){const p=$('#'+id);let a=null;
- const st=(x,y,t)=>{const f=t.closest('#five');a=edit||t.closest('.v,.seek,input')?null:{x,y,top:p.scrollTop<=1,fit:p.scrollHeight<=p.clientHeight+2,gs:f&&ex&&f.scrollHeight>f.clientHeight+2}};
+ const st=(x,y,t)=>{const f=t.closest('#five');a=edit||t.closest('.v,.seek,input,#outV')?null:{x,y,top:p.scrollTop<=1,fit:p.scrollHeight<=p.clientHeight+2,gs:f&&ex&&f.scrollHeight>f.clientHeight+2}};
  // 좌우 전환은 화면 너비의 70% 넘게 끌고 손을 뗐을 때만
  const mv=(x,y)=>{if(!a)return;const dx=x-a.x,dy=y-a.y;a.dx=dx;
   if(a.h||Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.5){a.h=true;return}
@@ -300,11 +313,15 @@ $('#clr').onclick=()=>$$('.nt').filter(t=>t.dataset.c).forEach((t,i)=>setTimeout
 const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
 const fit=()=>{const p=$('.panel.open');if(!p)return;const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();Native.size(Math.ceil(l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b))};
 function sync(){let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
- if(Date.now()-busy>1200){S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:['재생 중인 미디어 없음','',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:''}
+ if(Date.now()-busy>1200){S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:['재생 중인 미디어 없음','',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
-window.NP={open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)+'px';sync()},sync,closed(){if(edit)setEdit(false);if(ex)expand(false)}};
+const outV=document.createElement('div');outV.id='outV';let outH='';
+function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
+ outV.innerHTML=`<div class="top"><button data-back aria-label="뒤로">${ic('back')}</button><b>미디어 출력</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨'}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}블루투스 기기 연결</button><button class="lk" data-a="cast">${ic('cast')}TV·다른 화면으로 보내기</button><button class="lk" data-a="outsys">${ic('hub')}시스템 출력 선택 창</button>`;paint()}
+function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
+window.NP={open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)+'px';sync()},sync,closed(){outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);
-const ro=new ResizeObserver(fit);for(const x of['#g','#tray','#setS','#nl','#nm','#qtop'])ro.observe($(x));
+const ro=new ResizeObserver(fit);for(const x of['#g','#tray','#setS','#nl','#nm','#qtop'])ro.observe($(x));ro.observe(outV);
 }
 </script>
 </body></html>
