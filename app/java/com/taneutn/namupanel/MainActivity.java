@@ -97,8 +97,8 @@ public class MainActivity extends Activity {
       if (bgl) go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
       else requestPermissions(f ? new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"} : new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, 1); });
     if (android.os.Build.VERSION.SDK_INT >= 31) {
-      boolean bt = checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED;
-      row(p, "블루투스 기기 목록", "블루투스 창에 등록된 기기를 보여 줘요", bt ? "켜짐" : "켜기", bt, v -> { if (bt) go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); else requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 2); });
+      boolean bt = checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED && checkSelfPermission("android.permission.BLUETOOTH_SCAN") == PackageManager.PERMISSION_GRANTED;
+      row(p, "블루투스 기기 목록", "등록된 기기를 보여 주고 새 기기를 찾아요", bt ? "켜짐" : "켜기", bt, v -> { if (bt) go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); else requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN"}, 2); });
     }
     row(p, "앱 정보", "접근성이 막혀 있으면 오른쪽 위 메뉴에서 ‘제한된 설정 허용’", "열기", true, v -> go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
     boolean zi = false; try { getPackageManager().getPackageInfo(SZ, 0); zi = true; } catch (Exception ignored) { }

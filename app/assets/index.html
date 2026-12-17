@@ -92,7 +92,8 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 #detV .box{flex:1 1 0;min-height:0;background:var(--tile);border-radius:40px;display:flex;flex-direction:column;overflow:hidden;box-shadow:inset 0 0 0 1.5px var(--edge)}
 #detV .use{display:flex;align-items:center;justify-content:space-between;margin:0 26px;min-height:64px;border-bottom:1px solid var(--off);font-size:19px;width:auto;text-align:left}
 .tg{width:44px;height:26px;border-radius:13px;background:var(--off);position:relative;transition:background .15s;flex:none}.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}.use[aria-checked=true] .tg{background:#5b8cff}.use[aria-checked=true] .tg::after{transform:translateX(18px)}
-#detV .ls{flex:1 1 0;overflow:hidden auto;scrollbar-width:none;padding:14px 26px}#detV .ls h3{margin:0 0 4px;font-size:15px;font-weight:400;color:var(--sub)}#detV .ls h3:not(:first-child){margin-top:16px}
+.dots{width:26px;height:26px;margin:0 14px 0 auto;position:relative;animation:spin 1.4s linear infinite}.dots i{position:absolute;width:7px;height:7px;border-radius:50%;left:9.5px;top:0;transform-origin:3.5px 13px}.dots i:nth-child(1){background:#4aa3ff}.dots i:nth-child(2){background:#39c6b0;transform:rotate(90deg)}.dots i:nth-child(3){background:#58d08a;transform:rotate(180deg)}.dots i:nth-child(4){background:#5b7cff;transform:rotate(270deg)}@keyframes spin{to{transform:rotate(360deg)}}
+#detV .ls{overscroll-behavior:contain;flex:1 1 0;overflow:hidden auto;scrollbar-width:none;padding:14px 26px}#detV .ls h3{margin:0 0 4px;font-size:15px;font-weight:400;color:var(--sub)}#detV .ls h3:not(:first-child){margin-top:16px}
 .dv{display:flex;align-items:center;gap:18px;width:100%;min-height:62px;text-align:left;font-size:19px}.dv svg{flex:none}.dv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dv small{display:block;font-size:14px;color:var(--sub)}.dv.on svg{color:#5aa9ff}.light .dv.on svg{color:#0b63ce}
 #detV .ft{display:flex;flex:none;padding:6px 18px 12px}#detV .ft button{flex:1;min-height:48px;font-size:18px}#detV .ft button+button{border-left:1px solid var(--off)}#outV{display:grid;gap:10px}#outV .top{margin:0}#outV .top b{flex:1;font-size:22px}
 .od{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:11px 14px;border-radius:34px;text-align:left;width:100%}.od .nm{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od .nm small{display:block;font-size:14px;color:var(--sub)}.od .v{flex:1 0 100%;height:52px}
@@ -256,7 +257,8 @@ document.addEventListener('click',e=>{
  if(q('#more'))return expand(!ex);
  if(q('[data-dx]'))return detail(null);
  if(b=q('[data-dm]'))return Native.act(b.dataset.dm);
- if(q('.use')){press(det);return drawDet()}
+ if(b=q('[data-pair]'))return Native.pair(b.dataset.pair);
+ if(q('.use')){press(det);scanOff();drawDet();if(S.on[det])setTimeout(rescan,1500);return}
  if(b=q('[data-k]')){const k=b.dataset.k;
   // 그림을 누르면 켜고 끄고, 글자를 누르면 상세 창
   if((k==='wifi'||k==='bt')&&(!fast.includes(k)||b.matches('.w2')&&!q('.ic')))return detail(k);
@@ -370,22 +372,32 @@ const outV=document.createElement('div');outV.id='outV';let outH='';
 // Wi-Fi·블루투스 상세 창
 const detV=document.createElement('div');detV.id='detV';let det=null,detT,detH='';
 function drawDet(){if(!det)return;let d;try{d=JSON.parse(det==='wifi'?Native.wifi():Native.bt())}catch{d={list:[]}}
- const w=det==='wifi',on=!!S.on[det],L=d.list||[],more=det+'_more',bars=n=>`style="opacity:${.45+.18*n}"`;
+ const w=det==='wifi',on=!!S.on[det],sc=on&&Date.now()<scanT,L=d.list||[],more=det+'_more',bars=n=>`style="opacity:${.45+.18*n}"`;
  const item=(i,n,s,o,x='')=>`<button class="dv${o?' on':''}" data-dm="${more}" ${x}>${ic(i)}<span>${esc(n)}${s?`<small>${s}</small>`:''}</span></button>`;
  let b='';
  if(!on)b=`<h3>${_('꺼져 있어요')}</h3>`;
  else if(w){if(d.cur)b+=`<h3>${_('현재 네트워크')}</h3>`+item('wifi',d.cur===_('연결됨')?'Wi-Fi':d.cur,_('연결됨'),true);
   if(L.length)b+=`<h3>${_('사용할 수 있는 네트워크')}</h3>`+L.map(n=>item('wifi',n.name,n.lock?_('보안됨'):'',false,bars(n.level))).join('')}
- else{const c=[...L].sort((a,b)=>b.on-a.on);b=`<h3>${_('등록된 기기')}</h3>`+c.map(n=>item(n.kind,n.name,n.on?_('연결됨')+(n.bat>=0?` · ${n.bat}%`:''):'',n.on)).join('')}
+ else{const c=[...L].sort((a,b)=>b.on-a.on);b=`<h3>${_('등록된 기기')}</h3>`+c.map(n=>item(n.kind,n.name,n.on?_('연결됨')+(n.bat>=0?` · ${n.bat}%`:''):'',n.on)).join('');
+  const F=d.found||[];if(sc||F.length)b+=`<h3>${_('연결 가능한 기기')}</h3>`+(F.length?F.map(n=>`<button class="dv" data-pair="${esc(n.addr)}">${ic(n.kind)}<span>${esc(n.name)}</span></button>`).join(''):`<p style="color:var(--sub);margin:8px 0">${_('찾는 중…')}</p>`)}
+ if(on&&!sc)b+=`<p style="color:var(--sub);text-align:center;font-size:14px;margin:14px 0 4px">${_('아래로 당기면 다시 찾아요')}</p>`;
  if(on&&d.perm===false)b+=`<button class="dv" data-dm="config">${ic('gear')}<span style="white-space:normal">${_(w?'이름을 보려면 앱 설정에서 ‘와이파이 이름’을 켜 주세요':'목록을 보려면 앱 설정에서 ‘블루투스 기기 목록’을 켜 주세요')}</span></button>`;
- const h=`<h2>${w?'Wi-Fi':_('블루투스')}</h2><div class="box"><button class="use" role="switch" aria-checked="${on}">${_(on?'사용 중':'사용 안 함')}<span class="tg"></span></button><div class="ls">${b}</div><div class="ft"><button data-dm="${more}">${_('상세설정')}</button><button data-dx>${_('완료')}</button></div></div>`;
+ const h=`<h2>${w?'Wi-Fi':_('블루투스')}</h2><div class="box"><button class="use" role="switch" aria-checked="${on}">${_(on?'사용 중':'사용 안 함')}${sc?'<span class="dots"><i></i><i></i><i></i><i></i></span>':''}<span class="tg"></span></button><div class="ls">${b}</div><div class="ft"><button data-dm="${more}">${_('상세설정')}</button><button data-dx>${_('완료')}</button></div></div>`;
  if(h===detH)return;detH=h;const y=detV.querySelector('.ls')?.scrollTop||0;detV.innerHTML=h;detV.querySelector('.ls').scrollTop=y}
-function detail(k){clearInterval(detT);$$('.outing').forEach(x=>x.classList.remove('outing'));detV.remove();outV.remove();det=k;detH='';
- if(k){const p=$('.panel.open');detV.style.height=Math.min(qH,innerHeight)-58+'px';p.append(detV);p.classList.add('outing');p.scrollTop=0;drawDet();enter(detV);detT=setInterval(drawDet,2500)}else enter($('.panel.open'));fit()}
+// 10초 동안 찾고 멈춘다. 창을 아래로 당기면 다시 찾는다
+let scanT=0,scanE;
+function rescan(){clearTimeout(scanE);if(!det||!S.on[det])return;scanT=Date.now()+10000;Native.scan(det);scanE=setTimeout(drawDet,10050);drawDet()}
+const scanOff=()=>{clearTimeout(scanE);if(scanT){scanT=0;Native.scanStop()}};
+{let y0=null,x0=0,dy=0;
+detV.addEventListener('touchstart',e=>{const l=detV.querySelector('.ls');y0=e.touches.length===1&&(!e.target.closest('.ls')||l.scrollTop<=0)?e.touches[0].clientY:null;x0=e.touches[0].clientX;dy=0},{passive:true});
+detV.addEventListener('touchmove',e=>{if(y0===null)return;const t=e.touches[0];dy=t.clientY-y0;if(dy<-8||Math.abs(t.clientX-x0)>Math.abs(dy)+12){y0=null;dy=0}const l=detV.querySelector('.ls');if(l)l.style.transform=dy>0?`translateY(${Math.min(60,dy*.4)}px)`:''},{passive:true});
+for(const n of['touchend','touchcancel'])detV.addEventListener(n,()=>{const l=detV.querySelector('.ls'),d=dy;y0=null;dy=0;if(l&&l.style.transform){mo(l,[{transform:l.style.transform},{transform:'none'}]);l.style.transform=''}if(n==='touchend'&&d>70){sw=performance.now();rescan()}})}
+function detail(k){scanOff();clearInterval(detT);$$('.outing').forEach(x=>x.classList.remove('outing'));detV.remove();outV.remove();det=k;detH='';
+ if(k){const p=$('.panel.open');detV.style.height=Math.min(qH,innerHeight)-58+'px';p.append(detV);p.classList.add('outing');p.scrollTop=0;drawDet();enter(detV);rescan();detT=setInterval(drawDet,1200)}else enter($('.panel.open'));fit()}
 function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
  outV.innerHTML=`<div class="top"><button data-back aria-label="${_('뒤로')}">${ic('back')}</button><b>${_('미디어 출력')}</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${_(o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨')}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}${_('블루투스 기기 연결')}</button><button class="lk" data-a="cast">${ic('cast')}${_('TV·다른 화면으로 보내기')}</button><button class="lk" data-a="outsys">${ic('hub')}${_('시스템 출력 선택 창')}</button>`;paint()}
 const enter=v=>{if(v)[...v.children].forEach((e,i)=>e.offsetHeight&&mo(e,[{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],400,Math.min(i,5)*25))};
-function outView(p){const was=$('.outing.open');$$('.outing').forEach(x=>x.classList.remove('outing'));clearInterval(detT);det=null;detV.remove();outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut();enter(outV)}else if(was)enter($('.panel.open'));fit()}
+function outView(p){const was=$('.outing.open');$$('.outing').forEach(x=>x.classList.remove('outing'));clearInterval(detT);scanOff();det=null;detV.remove();outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut();enter(outV)}else if(was)enter($('.panel.open'));fit()}
 let syt;
 window.NP={shown(){const p=$('.panel.open');$$('.pre').forEach(x=>x.classList.remove('pre'));const g=p?.id==='q'?[...p.children].flatMap(e=>e.id==='g'?[...e.children]:[e]):p?[...p.children].flatMap(e=>e.id==='nl'?[...e.children]:[e]):[];g.filter(e=>e.offsetHeight).forEach((e,i)=>mo(e,[{opacity:0,transform:'translateY(-20px) scale(.96)'},{opacity:1,transform:'none'}],400,Math.min(i,10)*18));const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync();const o=$('.panel.open');o.classList.add('pre');setTimeout(()=>o.classList.remove('pre'),900)},sync,closed(){for(const k in pend)delete pend[k];outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);

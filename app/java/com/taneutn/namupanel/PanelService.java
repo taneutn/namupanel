@@ -87,7 +87,7 @@ public class PanelService extends AccessibilityService {
   @Override public void onDestroy() { clean(); super.onDestroy(); }
   void clean() {
     if (self != null) { getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
-    self = null; close(); drop(bar); drop(warm); bar = warm = null;
+    scanStop(); self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
   /** 안드로이드 17부터는 포그라운드 서비스가 아니면 음량 변경이 조용히 무시된다. */
@@ -174,13 +174,15 @@ public class PanelService extends AccessibilityService {
   void strip() {
     drop(bar); bar = new View(this);
     boolean on = pref().getBoolean("strip", true);
-    barLp = lp(-1, on ? statusH() + dp(pref().getInt("tall", 0)) : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    int over = dp(12); // 화면 맨 끝 줄도 잡히도록 띠를 화면 바깥에서 시작한다
+    barLp = lp(-1, on ? statusH() + dp(pref().getInt("tall", 0)) + over : 1, on ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    if (on) barLp.y = -over;
     bar.setOnTouchListener(new View.OnTouchListener() {
       float x, y, ly; boolean hit;
       @Override public boolean onTouch(View v, MotionEvent e) {
         if (e.getAction() == MotionEvent.ACTION_DOWN) { x = e.getRawX(); ly = y = e.getRawY(); hit = false; downX = x / screen().x; downAt = SystemClock.uptimeMillis(); }
         else if (e.getAction() == MotionEvent.ACTION_MOVE) { ly = e.getRawY(); if (!hit && ly - y > dp(14)) { hit = true; log("swipe"); pull(downX); } }
-        else if (e.getAction() == MotionEvent.ACTION_CANCEL && !hit && ly - y > dp(3)) { hit = true; log("taken"); pull(downX); }
+        else if (e.getAction() == MotionEvent.ACTION_CANCEL && !hit && (ly - y > dp(3) || y < dp(6))) { hit = true; log("taken"); pull(downX); }
         else if (hit && own && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) hush();
         return true;
       } });
@@ -377,20 +379,56 @@ public class PanelService extends AccessibilityService {
       return o.put("list", l).toString();
     } catch (Exception e) { Log.e("namupanel", "wifi", e); return "{\"list\":[]}"; }
   }
+  final Map<String, JSONObject> found = new LinkedHashMap<>(); BroadcastReceiver finder; final Runnable scanEnd = this::scanStop;
+  static String look(android.bluetooth.BluetoothClass k) { int c = k == null ? 0 : k.getMajorDeviceClass(); return c == 0x400 ? "ear" : c == 0x100 ? "tv" : c == 0x200 ? "phone" : "bt"; }
+  boolean canScan() { return Build.VERSION.SDK_INT >= 31 ? granted("BLUETOOTH_SCAN") && granted("BLUETOOTH_CONNECT") : granted("ACCESS_FINE_LOCATION"); }
+  android.bluetooth.BluetoothAdapter bta() { return getSystemService(android.bluetooth.BluetoothManager.class).getAdapter(); }
+  /** 새 기기와 네트워크를 10초 동안 찾는다. */
+  void scan(String k) {
+    scanStop();
+    try {
+      if (k.equals("wifi")) { if (Shell.ready()) Shell.run(null, "cmd", "wifi", "start-scan"); else getApplicationContext().getSystemService(WifiManager.class).startScan(); return; }
+      if (!canScan() || bta() == null || !bta().isEnabled()) return;
+      synchronized (found) { found.clear(); }
+      finder = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+          try {
+            android.bluetooth.BluetoothDevice d = i.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE); String n = i.getStringExtra(android.bluetooth.BluetoothDevice.EXTRA_NAME);
+            if (n == null) n = d.getName(); if (n == null || n.trim().isEmpty() || d.getBondState() == android.bluetooth.BluetoothDevice.BOND_BONDED) return;
+            synchronized (found) { found.put(d.getAddress(), new JSONObject().put("name", n).put("addr", d.getAddress()).put("kind", look(d.getBluetoothClass()))); }
+          } catch (Exception e) { Log.e("namupanel", "found", e); }
+        } };
+      IntentFilter f = new IntentFilter(android.bluetooth.BluetoothDevice.ACTION_FOUND); f.addAction(android.bluetooth.BluetoothDevice.ACTION_NAME_CHANGED); registerReceiver(finder, f);
+      bta().startDiscovery(); ui.postDelayed(scanEnd, 10000);
+    } catch (Exception e) { Log.e("namupanel", "scan", e); }
+  }
+  void scanStop() {
+    ui.removeCallbacks(scanEnd); if (finder == null) return;
+    try { unregisterReceiver(finder); } catch (Exception ignored) { } finder = null;
+    try { bta().cancelDiscovery(); } catch (Exception ignored) { }
+  }
+  /** 새 기기 등록. 확인 창은 시스템이 띄우므로 패널을 닫는다. */
+  void pair(String addr) {
+    scanStop(); close();
+    try {
+      android.widget.Toast.makeText(this, t("기기를 등록하는 중…"), android.widget.Toast.LENGTH_SHORT).show();
+      if (!bta().getRemoteDevice(addr).createBond()) set(Settings.ACTION_BLUETOOTH_SETTINGS);
+    } catch (Exception e) { Log.e("namupanel", "pair", e); set(Settings.ACTION_BLUETOOTH_SETTINGS); }
+  }
   /** 블루투스 상세 창: 등록된 기기와 연결 여부. */
   String btList() {
     try {
-      boolean ok = Build.VERSION.SDK_INT < 31 || granted("BLUETOOTH_CONNECT"); JSONArray l = new JSONArray(); JSONObject o = new JSONObject().put("perm", ok);
+      boolean ok = Build.VERSION.SDK_INT < 31 || granted("BLUETOOTH_CONNECT"); JSONArray l = new JSONArray(); JSONObject o = new JSONObject().put("perm", ok && canScan());
       android.bluetooth.BluetoothAdapter a = getSystemService(android.bluetooth.BluetoothManager.class).getAdapter();
       if (ok && a != null && a.isEnabled()) {
         Set<String> live = new HashSet<>(); for (AudioDeviceInfo d : outs()) if ("bt".equals(kind(d.getType()))) { live.add(d.getAddress()); live.add(d.getProductName().toString()); }
         for (android.bluetooth.BluetoothDevice d : a.getBondedDevices()) {
           String n = d.getAlias() == null ? d.getName() : d.getAlias(); int bat = -1; boolean on = live.contains(d.getAddress()) || live.contains(n) || live.contains(d.getName());
           try { on |= (boolean) d.getClass().getMethod("isConnected").invoke(d); bat = (int) d.getClass().getMethod("getBatteryLevel").invoke(d); } catch (Throwable ignored) { }
-          int c = d.getBluetoothClass() == null ? 0 : d.getBluetoothClass().getMajorDeviceClass();
-          l.put(new JSONObject().put("name", n == null ? d.getAddress() : n).put("on", on).put("bat", on ? bat : -1).put("kind", c == 0x400 ? "ear" : c == 0x100 ? "tv" : c == 0x200 ? "phone" : "bt"));
+          l.put(new JSONObject().put("name", n == null ? d.getAddress() : n).put("on", on).put("bat", on ? bat : -1).put("kind", look(d.getBluetoothClass())));
         }
       }
+      synchronized (found) { o.put("found", new JSONArray(found.values())); }
       return o.put("list", l).toString();
     } catch (Exception e) { Log.e("namupanel", "bt", e); return "{\"list\":[]}"; }
   }
@@ -570,6 +608,9 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public String icon(String p) { return appIcon(p); }
     @JavascriptInterface public String wifi() { return wifiList(); }
     @JavascriptInterface public String bt() { return btList(); }
+    @JavascriptInterface public void scan(String k) { ui.post(() -> PanelService.this.scan(k)); }
+    @JavascriptInterface public void scanStop() { ui.post(PanelService.this::scanStop); }
+    @JavascriptInterface public void pair(String a) { ui.post(() -> PanelService.this.pair(a)); }
     @JavascriptInterface public String art() { return art; }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
     @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }
