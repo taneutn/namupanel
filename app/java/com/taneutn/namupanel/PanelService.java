@@ -119,7 +119,7 @@ public class PanelService extends AccessibilityService {
     if (fg) return;
     try {
       nm().createNotificationChannel(new NotificationChannel("run", "Namu Panel", NotificationManager.IMPORTANCE_MIN));
-      Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.icon).setContentTitle("Namu Panel").setContentIntent(PendingIntent.getActivity(this, 2, self((String) null), PendingIntent.FLAG_IMMUTABLE)).build();
+      Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.ic_stat).setContentTitle("Namu Panel").setContentIntent(PendingIntent.getActivity(this, 2, self((String) null), PendingIntent.FLAG_IMMUTABLE)).build();
       if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(7, n);
       fg = true; fgErr = "";
     } catch (Exception e) { fgErr = e.getClass().getSimpleName(); Log.e("namupanel", "front", e); }
