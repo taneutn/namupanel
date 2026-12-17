@@ -33,10 +33,10 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .pill,.card{background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);border-radius:40px}
 .w2{display:flex;align-items:center;gap:9px;padding:0 10px;text-align:left}
 .w2.col{flex-direction:column;justify-content:center;text-align:center;padding:0 4px}.w2 span:last-child{overflow:hidden;text-overflow:ellipsis}.w2 span{line-height:1.25;font-size:16px}.w2 small{display:block;font-size:14px;color:var(--sub);white-space:nowrap}
-.ic{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--off);transition:background .2s,color .2s}
+.ic{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--off);transition:background .1s,color .1s}
 .on .ic,.on.ic,.c.on{background:var(--on);color:var(--onink)}
-.it>.c{width:min(100%,70px);height:auto;aspect-ratio:1}.c{border-radius:50%;place-self:center;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background .2s,color .2s}
-#g button:active{transform:scale(.95)}
+.it>.c{width:min(100%,70px);height:auto;aspect-ratio:1}.c{border-radius:50%;place-self:center;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background .1s,color .1s}
+#g button{transition:transform .08s,background .1s,color .1s}#g button:active{transform:scale(.92)}
 #five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:78px;gap:10px 0;padding:0 8px;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
 #five.ex{overflow-y:auto}
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -75,7 +75,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 </section>
 
 <style>
-.card{position:relative;overflow:hidden;color:#fff;padding:16px 28px 14px;background:linear-gradient(#0006,#000a),radial-gradient(circle at 20% 30%,#d9622b,transparent 45%),radial-gradient(circle at 82% 25%,#b78c1f,transparent 45%),#39424a}
+.card{cursor:pointer;position:relative;overflow:hidden;color:#fff;padding:16px 28px 14px;background:linear-gradient(#0006,#000a),radial-gradient(circle at 20% 30%,#d9622b,transparent 45%),radial-gradient(circle at 82% 25%,#b78c1f,transparent 45%),#39424a}
 #n .card{margin-bottom:22px}
 .card header{display:flex;justify-content:space-between;font-size:14px}
 .card strong{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 4px}
@@ -166,7 +166,7 @@ let J={};try{J=JSON.parse(Native.ja())}catch{}const JA=!!J['퀵패널'],_=s=>J[s
 if(JA){document.documentElement.lang='ja';const w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode;if(n.parentNode.tagName!=='SCRIPT'&&J[n.data])n.data=J[n.data]}$$('[aria-label]').forEach(e=>e.setAttribute('aria-label',_(e.getAttribute('aria-label'))))}
 const T={wifi:['Wi-Fi','내 공유기'],bt:['블루투스'],torch:['손전등'],rot:['자동 회전'],air:['비행기 탑승 모드'],eq:['입체 음향'],nfc:['NFC'],data:['모바일 데이터'],cast:['스마트 뷰','화면 미러링'],hub:['스마트싱스','기기 제어'],pad:['모드','꺼짐'],snd:['소리'],moon:['다크 모드'],book:['읽기 화면'],tr:['번역'],near:['주변 기기 연결'],hot:['핫스팟'],save:['절전'],loc:['위치'],dnd:['방해 금지'],eye:['눈 편한 화면'],gray:['흑백'],inv:['색상 반전'],lock:['화면 끄기'],sync:['동기화'],wall:['배경 사진'],clear:['알림 지우기'],timer:['1분 타이머']};
 const modes=['꺼짐'],snds=[['snd',_('소리')],['vib',_('진동')],['mute',_('무음')]];for(const k in T)T[k]=T[k].map(_);
-const tracks=[['재생 중인 미디어 없음','',1]];let art='',ssid='',outs=[];
+const tracks=[['재생 중인 미디어 없음','',1]];let playerOn=false,art='',artK='',ssid='',outs=[];
 const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};for(const k in X)X[k]=_(X[k]);
 const D=()=>({on:{wifi:1,bt:1,rot:1,eq:1,nfc:1,data:1,moon:1,sync:1},mode:0,snd:0,vol:26,bri:75,V:3,
  items:[['wifi',3,1],['bt',1,1],['torch',1,1],['media',5,2],['five',5,1],['near',3,1],['vol',1,2],['bri',1,2],['snd',1,1],['moon',1,1],['tr',1,1]],
@@ -209,11 +209,20 @@ function media(){const t=tracks[tk];const o=outs.find(x=>x.on);$$('.card').forEa
 const nxt=()=>Native.media('next',0);
 setInterval(()=>{if(playing){pos++;if(pos>tracks[0][2])pos=tracks[0][2];media()}},1000);
 
+// 누르는 즉시 색을 바꾸고, 실제 상태가 따라올 때까지 잠깐 그대로 둔다
+let fast=[],lateT;const pend={},icons={};
+const icon=p=>icons[p]??=Native.icon(p);
 function press(k){
- Native.act(k);
-paint();
+ if(!fast.includes(k))return Native.act(k);
+ if(k==='snd'){S.snd=(S.snd+1)%3;pend.snd={v:S.snd,t:Date.now()+1500};paint();return Native.act(k)}
+ const v=S.on[k]?0:1;S.on[k]=v;pend[k]={v,t:Date.now()+4000};paint();Native.toggle(k,v);
+ clearTimeout(lateT);lateT=setTimeout(sync,4100);
 }
+const hold=s=>{for(const k in pend){const p=pend[k],now=k==='snd'?s.snd:s.on[k];if(Date.now()>p.t||now===p.v)delete pend[k];else if(k==='snd')s.snd=p.v;else s.on[k]=p.v}};
+
 let sw=-999;
+// 쓸다가 화면이 다시 그려지면 손을 뗀 신호가 오지 않으므로, 새로 누를 때 풀어 준다
+document.addEventListener('pointerdown',()=>{if(sw===Infinity)sw=-999},true);
 document.addEventListener('click',e=>{if(performance.now()-sw<80){e.stopPropagation();e.preventDefault()}},true);
 const drop=k=>{S.items=S.items.filter(i=>i[0]!==k);S.grp=S.grp.filter(x=>x!==k)};
 const expand=o=>{ex=o;if(!o)$('#five').scrollTop=0;build()};
@@ -224,6 +233,7 @@ document.addEventListener('click',e=>{
  if(b=q('[data-k]'))return press(b.dataset.k);
  if(q('.pp')){playing=!playing;media();Native.media(playing?'play':'pause',0)}
  if(q('.nx'))nxt();
+ if(q('.card')&&!q('button,.seek')&&playerOn)return Native.media('open',0);
  if(q('.ob'))return outView(q('.panel'));
  if(q('[data-back]'))return outView(null);
  if((b=q('[data-o]'))&&!q('.v')){const o=outs.find(x=>x.id===b.dataset.o);if(o&&!o.on){outs.forEach(x=>x.on=x===o);drawOut();media();Native.out(o.id)}return}
@@ -302,7 +312,7 @@ $('#reset').onclick=()=>{const d=D();S.items=d.items;S.grp=d.grp;build();say('�
 let N=[],access=true;const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const when=t=>{const d=new Date(t),h=d.getHours();return _(h<12?'오전':'오후')+' '+(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
 const empty=()=>{$('#none').hidden=!!$('.nt');$('#none').textContent=_(access?'알림이 없어요':'Namu Panel 설정에서 알림 접근을 켜 주세요')};
-const row=n=>`<div class="pill nt${open.has(n.key)?' x':''}" data-key="${esc(n.key)}" data-c="${n.clear?1:''}"><span class="a">${n.icon?`<img alt="" src="${n.icon}">`:ic('msg')}</span><div><b>${esc(n.title)}</b><small>${when(n.time)}</small><p>${esc(n.text)}</p></div><button aria-label="${_('펼치기')}">${ic('dn')}</button></div>`;
+const row=n=>`<div class="pill nt${open.has(n.key)?' x':''}" data-key="${esc(n.key)}" data-c="${n.clear?1:''}"><span class="a">${icon(n.icon)?`<img alt="" src="${icon(n.icon)}">`:ic('msg')}</span><div><b>${esc(n.title)}</b><small>${when(n.time)}</small><p>${esc(n.text)}</p></div><button aria-label="${_('펼치기')}">${ic('dn')}</button></div>`;
 const open=new Set();let shown='';
 const fill=()=>{if(nt)return;const h=N.map(row).join('');if(h!==shown){shown=h;$('#nl').innerHTML=h}empty()};
 const gone=(t,d)=>{t.style.transform=`translateX(${d*110}%)`;t.style.opacity=0;setTimeout(()=>{t.remove();shown='';empty();Native.noti('dismiss',t.dataset.key)},200)};
@@ -318,15 +328,15 @@ const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=
 let qH=680;try{qH=+localStorage.qH||680}catch{}
 // 알림창은 퀵패널과 같은 크기로 두고, 알림이 많으면 안에서 스크롤한다
 const fit=()=>{const p=$('.panel.open');if(!p)return;if(p.id==='n')return Native.size(Math.ceil(qH*devicePixelRatio));const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();const h=l.getBoundingClientRect().bottom+p.scrollTop-p.getBoundingClientRect().top+b;if(!ex&&!edit&&$('#setS').hidden&&!p.classList.contains('outing')){qH=h;try{localStorage.qH=h}catch{}}Native.size(Math.ceil(h*devicePixelRatio))};
-function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,800);return}let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;S.on=s.on;S.snd=s.snd;
- if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;const m=s.media;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;art=m?m.art:'';outs=s.outs||[];drawOut()}ssid=s.ssid||'';
+function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,800);return}let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;fast=s.fast||[];hold(s);S.on=s.on;S.snd=s.snd;
+ if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;const m=s.media;playerOn=!!m;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;if(!m||!m.art)art=artK='';else if(m.art!==artK){artK=m.art;art=Native.art()};outs=s.outs||[];drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();paint();media();fit()}
 const outV=document.createElement('div');outV.id='outV';let outH='';
 function drawOut(){if(!outV.isConnected)return;const h=JSON.stringify(outs);if(h===outH)return;outH=h;
  outV.innerHTML=`<div class="top"><button data-back aria-label="${_('뒤로')}">${ic('back')}</button><b>${_('미디어 출력')}</b></div>`+outs.map(o=>`<div class="pill od${o.on?' on':''}" data-o="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${o.on}"><span class="ic">${ic(o.kind)}</span><span class="nm">${esc(o.name)}<small class="${o.on?'blue':''}">${_(o.on?'재생 중':o.kind==='spk'?'내장 스피커':'연결됨')}</small></span>${o.on?ic('ok')+sl('vol',5,1):''}</div>`).join('')+`<button class="lk" data-a="bt">${ic('bt')}${_('블루투스 기기 연결')}</button><button class="lk" data-a="cast">${ic('cast')}${_('TV·다른 화면으로 보내기')}</button><button class="lk" data-a="outsys">${ic('hub')}${_('시스템 출력 선택 창')}</button>`;paint()}
 function outView(p){$$('.outing').forEach(x=>x.classList.remove('outing'));outV.remove();outH='';if(p){p.append(outV);p.classList.add('outing');p.scrollTop=0;drawOut()}fit()}
 let syt;
-window.NP={shown(){const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync()},sync,closed(){outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
+window.NP={shown(){const go=()=>{for(const p of['q','n'])$('#'+p).style.width='100%';fit();Native.diag(`dpr=${devicePixelRatio} vw=${innerWidth}x${innerHeight} zoom=${visualViewport?visualViewport.scale:''}`)};setTimeout(go,120)},volFail(){busy=0;sync();say('시스템이 음량 변경을 막았어요. 앱 설정의 감지 기록을 알려 주세요')},open(id){$('#setS').hidden=true;$$('.panel').forEach(p=>{p.classList.toggle('open',p.id===id);p.scrollTop=0});last=id;outView(null);if(ex)expand(false);for(const p of['q','n'])$('#'+p).style.width=Native.width(p)/devicePixelRatio+'px';sync()},sync,closed(){for(const k in pend)delete pend[k];outView(null);if(edit)setEdit(false);if(ex)expand(false)}};
 $('#nm').innerHTML=card();build();clock();setInterval(clock,5000);
 const ro=new ResizeObserver(fit);for(const x of['#g','#tray','#setS','#nl','#nm','#qtop'])ro.observe($(x));ro.observe(outV);
 }

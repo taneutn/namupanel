@@ -30,18 +30,20 @@ class Shell {
   static void block(boolean on) { if (ready()) run(null, "cmd", "statusbar", "send-disable-flag", on ? "statusbar-expansion" : "none"); }
   static void grant(Context c) { if (ready() && c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) run(null, "pm", "grant", c.getPackageName(), "android.permission.WRITE_SECURE_SETTINGS"); }
 
-  /** 패널 버튼에 맞는 명령. 없으면 null. */
-  static String[] toggle(String k, boolean on) {
+  static final java.util.List<String> KEYS = java.util.Arrays.asList("wifi", "bt", "data", "nfc", "air", "save", "moon");
+  /** 패널 버튼에 맞는 명령들. 빠른 cmd를 먼저 쓰고, 기기가 모르면 느린 svc로 넘어간다. */
+  static String[][] toggle(String k, boolean on) {
     String e = on ? "enable" : "disable";
     switch (k) {
-      case "wifi": return new String[]{"svc", "wifi", e};
-      case "bt": return new String[]{"svc", "bluetooth", e};
-      case "data": return new String[]{"svc", "data", e};
-      case "nfc": return new String[]{"svc", "nfc", e};
-      case "air": return new String[]{"cmd", "connectivity", "airplane-mode", e};
-      case "save": return new String[]{"cmd", "power", "set-mode", on ? "1" : "0"};
-      case "moon": return new String[]{"cmd", "uimode", "night", on ? "yes" : "no"};
+      case "wifi": return new String[][]{{"cmd", "wifi", "set-wifi-enabled", e + "d"}, {"svc", "wifi", e}};
+      case "bt": return new String[][]{{"cmd", "bluetooth_manager", e}, {"svc", "bluetooth", e}};
+      case "data": return new String[][]{{"cmd", "phone", "data", e}, {"svc", "data", e}};
+      case "nfc": return new String[][]{{"cmd", "nfc", e + "-nfc"}, {"svc", "nfc", e}};
+      case "air": return new String[][]{{"cmd", "connectivity", "airplane-mode", e}};
+      case "save": return new String[][]{{"cmd", "power", "set-mode", on ? "1" : "0"}};
+      case "moon": return new String[][]{{"cmd", "uimode", "night", on ? "yes" : "no"}};
     }
     return null;
   }
+  static void first(java.util.function.Consumer<Boolean> done, String[][] c, int i) { run(ok -> { if (ok || i + 1 >= c.length) done.accept(ok); else first(done, c, i + 1); }, c[i]); }
 }

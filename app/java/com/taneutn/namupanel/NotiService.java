@@ -29,7 +29,7 @@ public class NotiService extends NotificationListenerService {
         if (b == null) b = x.extras.getCharSequence(Notification.EXTRA_TEXT);
         if (t == null && b == null) continue;
         out.put(new JSONObject().put("key", n.getKey()).put("title", t == null ? s.appName(n.getPackageName()) : t.toString())
-          .put("text", b == null ? "" : b.toString()).put("time", n.getPostTime()).put("icon", s.appIcon(n.getPackageName())).put("clear", n.isClearable()));
+          .put("text", b == null ? "" : b.toString()).put("time", n.getPostTime()).put("icon", n.getPackageName()).put("clear", n.isClearable()));
       } catch (Exception ignored) { }
     }
     return out;

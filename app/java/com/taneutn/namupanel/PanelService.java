@@ -188,7 +188,7 @@ public class PanelService extends AccessibilityService {
   }
   /** 마지막으로 쓸어내린 것이 나무패널용이었는지. 일부러 원래 패널을 연 때는 닫지 않는다. */
   boolean own;
-  float downX; long downAt;
+  float downX; long downAt, shownAt;
   /** 왼쪽은 알림창, 오른쪽은 퀵패널, 설정한 너비의 가운데는 마지막에 쓴 창. */
   void zone(float at) { float h = pref().getInt("mid", 20) / 200f; mid = Math.abs(at - .5f) < h; if (!mid) cur = at < .5f ? "n" : "q"; }
   void log(String s) { pref().edit().putString("act", s + " x=" + Math.round(downX * 100) + "% sb=" + statusH() + " scr=" + screen().x).apply(); }
@@ -202,17 +202,19 @@ public class PanelService extends AccessibilityService {
 
   /** 패널 밖에서 쓸어내리면 그쪽 창을 열고, 그냥 누르면 닫는다. */
   class Pane extends Dialog {
-    boolean out, hit; float x, y;
+    boolean out, near, hit; float x, y;
     Pane(Context c) { super(c); }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
       if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
         View d = getWindow().getDecorView(); x = e.getRawX(); y = e.getRawY(); hit = false;
         out = e.getX() < 0 || e.getY() < 0 || e.getX() > d.getWidth() || e.getY() > d.getHeight();
+        // 테두리 바로 바깥을 잘못 눌렀거나 막 열린 직후라면 닫지 않는다
+        int m = dp(36); near = e.getX() > -m && e.getY() > -m && e.getX() < d.getWidth() + m && e.getY() < d.getHeight() + m || SystemClock.uptimeMillis() - shownAt < 350;
       }
       if (!out) return super.dispatchTouchEvent(e);
       if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !hit && e.getRawY() - y > dp(24) && e.getRawY() - y > Math.abs(e.getRawX() - x)) { hit = true; pull(x / screen().x); }
       else if (hit && own && (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL)) hush();
-      else if (e.getActionMasked() == MotionEvent.ACTION_UP && !hit) PanelService.this.close();
+      else if (e.getActionMasked() == MotionEvent.ACTION_UP && !hit && !near) PanelService.this.close();
       return true;
     }
   }
@@ -276,7 +278,7 @@ public class PanelService extends AccessibilityService {
       Point p = screen(); WindowManager.LayoutParams l = lp(p.x, p.y, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); l.windowAnimations = R.style.Anim_f;
       try { wm.addView(back, l); } catch (Exception e) { back = null; }
     }
-    try { dlg.show(); js("NP.shown()"); } catch (Exception e) { Log.e("namupanel", "show", e); }
+    try { dlg.show(); shownAt = SystemClock.uptimeMillis(); js("NP.shown()"); } catch (Exception e) { Log.e("namupanel", "show", e); }
   }
   int width(String id) { return Math.min(dp(440), screen().x - 2 * dp(12)); }
   int height() { return Math.min(wantH > 0 ? wantH : dp(600), screen().y - statusH() - dp(32)); }
@@ -341,7 +343,7 @@ public class PanelService extends AccessibilityService {
       artKey = k; art = "";
       if (b != null) try { float f = Math.min(1, 640f / b.getWidth()); Bitmap x = b.copy(Bitmap.Config.ARGB_8888, false); art = data(Bitmap.createScaledBitmap(x, Math.max(1, Math.round(b.getWidth() * f)), Math.max(1, Math.round(b.getHeight() * f)), true), false); } catch (Exception ignored) { }
     }
-    return new JSONObject().put("title", t == null ? appName(c.getPackageName()) : t).put("artist", a == null ? "" : a).put("pos", pos / 1000).put("dur", Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION)) / 1000).put("playing", play).put("art", art);
+    return new JSONObject().put("title", t == null ? appName(c.getPackageName()) : t).put("artist", a == null ? "" : a).put("pos", pos / 1000).put("dur", Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION)) / 1000).put("playing", play).put("art", art.isEmpty() ? "" : artKey);
   }
 
   String ssid() {
@@ -426,7 +428,7 @@ public class PanelService extends AccessibilityService {
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-        .put("media", media()).put("ssid", ssid()).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
+        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
@@ -438,6 +440,17 @@ public class PanelService extends AccessibilityService {
     try { for (android.content.pm.ActivityInfo a : getPackageManager().getPackageInfo(p, PackageManager.GET_ACTIVITIES).activities) if (a.exported && a.enabled && a.permission == null && a.name.matches(like)) return new Intent().setClassName(p, a.name); } catch (Exception ignored) { }
     return null;
   }
+  void fire(PendingIntent p) throws PendingIntent.CanceledException {
+    Bundle o = null;
+    if (Build.VERSION.SDK_INT >= 34) { ActivityOptions x = ActivityOptions.makeBasic(); x.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED); o = x.toBundle(); }
+    p.send(this, 0, null, null, null, null, o);
+  }
+  /** 재생 중인 앱이 알려 준 화면을 열고, 없으면 앱을 그냥 실행한다. */
+  void openPlayer(MediaController m) {
+    PendingIntent p = m.getSessionActivity(); close();
+    if (p != null) try { fire(p); return; } catch (Exception e) { Log.e("namupanel", "player", e); }
+    Intent i = app(m.getPackageName()); if (i != null) start(i);
+  }
   void start(Intent... list) {
     close();
     for (Intent i : list) { if (i == null) continue; try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { } }
@@ -447,12 +460,16 @@ public class PanelService extends AccessibilityService {
   Intent app(String p) { return getPackageManager().getLaunchIntentForPackage(p); }
   Intent self(String action) { return new Intent(this, MainActivity.class).setAction(action); }
 
-  void act(String k) {
-    ContentResolver cr = getContentResolver();
-    if (Shell.ready()) try {
-      boolean on = new JSONObject(state()).getJSONObject("on").optInt(k) == 1; String[] c = Shell.toggle(k, !on);
-      if (c != null) { Shell.run(ok -> { if (ok) { for (int d : new int[]{300, 1200, 3000}) ui.postDelayed(push, d); } else plain(k); }, c); return; }
-    } catch (Exception e) { Log.e("namupanel", k, e); }
+  /** 눌렀을 때 설정 화면을 거치지 않고 바로 바뀌는 버튼들. 패널이 색을 먼저 바꿔도 되는지 판단하는 데 쓴다. */
+  JSONArray fast() {
+    JSONArray a = new JSONArray(Arrays.asList("torch", "eye", "sync", "snd"));
+    if (Settings.System.canWrite(this)) a.put("rot"); if (nm().isNotificationPolicyAccessGranted()) a.put("dnd");
+    if (canSec()) a.put("loc").put("inv").put("gray"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
+    return a;
+  }
+  /** want: 1 켜기, 0 끄기, -1 모름. */
+  void act(String k, int want) {
+    if (want >= 0 && Shell.KEYS.contains(k) && Shell.ready()) { Shell.first(ok -> { if (ok) { for (int d : new int[]{50, 600, 2000}) ui.postDelayed(push, d); } else plain(k); }, Shell.toggle(k, want == 1), 0); return; }
     plain(k);
   }
   /** 셸 권한 없이 할 수 있는 방법. 안 되는 것은 설정 화면을 연다. */
@@ -509,7 +526,10 @@ public class PanelService extends AccessibilityService {
   class Bridge {
     @JavascriptInterface public String ja() { return Lang.isJa(PanelService.this) ? Lang.table(PanelService.this).toString() : "{}"; }
     @JavascriptInterface public String state() { return PanelService.this.state(); }
-    @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k)); }
+    @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k, -1)); }
+    @JavascriptInterface public void toggle(String k, int on) { ui.post(() -> PanelService.this.act(k, on)); }
+    @JavascriptInterface public String icon(String p) { return appIcon(p); }
+    @JavascriptInterface public String art() { return art; }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
     @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }
     @JavascriptInterface public int width(String id) { return PanelService.this.width(id); }
@@ -525,7 +545,7 @@ public class PanelService extends AccessibilityService {
         } else start(self(null));
       } catch (Exception e) { Log.e("namupanel", k, e); } }); }
     @JavascriptInterface public void media(String c, double v) { ui.post(() -> {
-      MediaController m = player(); if (m == null) return; MediaController.TransportControls t = m.getTransportControls();
+      MediaController m = player(); if (m == null) return; if (c.equals("open")) { openPlayer(m); return; } MediaController.TransportControls t = m.getTransportControls();
       if (c.equals("next")) t.skipToNext(); else if (c.equals("seek")) t.seekTo((long) (v * 1000)); else if (c.equals("play")) t.play(); else t.pause();
       ui.postDelayed(push, 500); }); }
     @JavascriptInterface public void out(String id) { ui.post(() -> route(id)); }
@@ -535,9 +555,7 @@ public class PanelService extends AccessibilityService {
       for (StatusBarNotification n : NotiService.all()) if (n.getKey().equals(key)) {
         PendingIntent p = n.getNotification().contentIntent; close();
         if (p != null) try {
-          Bundle o = null;
-          if (Build.VERSION.SDK_INT >= 34) { ActivityOptions x = ActivityOptions.makeBasic(); x.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED); o = x.toBundle(); }
-          p.send(PanelService.this, 0, null, null, null, null, o);
+          fire(p);
           if ((n.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) NotiService.self.cancelNotification(key);
         } catch (Exception e) { Log.e("namupanel", "open", e); }
       } }); }
