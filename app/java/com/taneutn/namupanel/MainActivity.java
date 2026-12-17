@@ -20,6 +20,8 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    IntentFilter f = new IntentFilter("com.taneutn.namupanel.INSTALLED");
+    if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(result, f, RECEIVER_NOT_EXPORTED); else registerReceiver(result, f);
     ScrollView sv = new ScrollView(this); sv.setBackgroundColor(0xFF101415); sv.setFitsSystemWindows(true);
     box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(20), dp(28), dp(20), dp(40));
     sv.addView(box); setContentView(sv);
@@ -33,14 +35,17 @@ public class MainActivity extends Activity {
   void handle(Intent i) {
     if (i == null) return;
     if ("update".equals(i.getAction())) { i.setAction(null); draw(); check(); }
-    else if ("installed".equals(i.getAction())) {
+  }
+  final BroadcastReceiver result = new BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent i) {
       int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -99);
       if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-        Intent c = i.getParcelableExtra(Intent.EXTRA_INTENT); i.setAction(null);
-        if (c != null) startActivity(c);
-      } else if (st != PackageInstaller.STATUS_SUCCESS && st != -99) { i.setAction(null); draw(); say(t("설치하지 못했어요") + ": " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)); }
+        Intent x = i.getParcelableExtra(Intent.EXTRA_INTENT);
+        if (x != null) try { startActivity(x); } catch (Exception e) { say(t("설치하지 못했어요") + ": " + e.getMessage()); }
+      } else if (st != PackageInstaller.STATUS_SUCCESS) say(t("설치하지 못했어요") + ": " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
     }
-  }
+  };
+  @Override protected void onDestroy() { unregisterReceiver(result); super.onDestroy(); }
 
   String t(String s) { return Lang.t(this, s); }
   void copy(String s) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("adb", s)); Toast.makeText(this, t("복사했어요"), Toast.LENGTH_SHORT).show(); }
@@ -90,7 +95,7 @@ public class MainActivity extends Activity {
     row(g, "원래 패널 켜기", "오른쪽 위 맨 끝에서 내리면 기기의 원래 퀵패널이 열려요", orig ? "켜짐" : "꺼짐", orig, v -> { pref().edit().putBoolean("orig", !orig).apply(); draw(); });
     row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
       .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
-    String seen = (pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
+    String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
     if (!seen.isEmpty()) row(g, "감지 기록", "문제가 있으면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
     String lg = Lang.pref(this);
     row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
@@ -105,7 +110,7 @@ public class MainActivity extends Activity {
   }
   PackageInfo info() { try { return getPackageManager().getPackageInfo(getPackageName(), 0); } catch (Exception e) { throw new RuntimeException(e); } }
   String version() { return info().versionName; }
-  void say(String s) { status.setText(t(s)); }
+  void say(String s) { if (status != null) status.setText(t(s)); }
   void done(String s, JSONObject j) { runOnUiThread(() -> { busy = false; found = j; say(s); if (!isDestroyed()) draw(); }); }
 
   void check() {

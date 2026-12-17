@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.3.1",
-  "apk": "apk/NamuPanel-1.3.1.apk",
-  "sha256": "b9dd58ec9e98a6695eea6437eca09816b144c8d8c1aeda63892780fabfc4eb49",
-  "notes": "- 음량 막대를 움직일 때 멈추거나 튀던 문제를 고쳤습니다.",
-  "notes_ja": "・音量バーを動かすと止まったり飛んだりする問題を修正しました。"
+  "versionCode": 6,
+  "versionName": "1.3.2",
+  "apk": "apk/NamuPanel-1.3.2.apk",
+  "sha256": "f448236fadd8b936ffbbab9fce6f6232670c3e0ad33d671f5bcf6f6abe03b295",
+  "notes": "- 패널이 크게 확대되어 잘려 보이던 문제를 고쳤습니다.\n- 새 버전이 올라오면 업데이트 확인에 바로 나타납니다.",
+  "notes_ja": "・パネルが大きく拡大されて切れる問題を修正しました。\n・新しいバージョンがすぐに確認できるようになりました。"
 }

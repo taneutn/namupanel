@@ -12,15 +12,22 @@ import org.json.JSONObject;
 class Updater {
   static final String BASE = "https://raw.githubusercontent.com/taneutn/namupanel/main/";
 
+  /** raw 주소는 최대 5분 동안 예전 내용을 주므로, 버전 정보는 API에서 먼저 읽는다. */
+  static final String API = "https://api.github.com/repos/taneutn/namupanel/contents/update.json?ref=main";
+
   static InputStream open(String path) throws IOException {
-    HttpURLConnection c = (HttpURLConnection) new URL(BASE + path).openConnection();
+    HttpURLConnection c = (HttpURLConnection) new URL(path.startsWith("https:") ? path : BASE + path).openConnection();
+    if (path.equals(API)) { c.setRequestProperty("Accept", "application/vnd.github.raw+json"); c.setRequestProperty("User-Agent", "NamuPanel"); }
     c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setUseCaches(false);
     if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
     return c.getInputStream();
   }
 
   static JSONObject check() throws Exception {
-    try (InputStream in = open("update.json?t=" + System.currentTimeMillis())) {
+    try { return read(API); } catch (Exception e) { return read("update.json"); }
+  }
+  static JSONObject read(String path) throws Exception {
+    try (InputStream in = open(path)) {
       ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
       while ((n = in.read(b)) > 0) o.write(b, 0, n);
       return new JSONObject(o.toString("UTF-8"));
@@ -44,9 +51,9 @@ class Updater {
         while ((n = in.read(b)) > 0) o.write(b, 0, n);
         s.fsync(o);
       }
-      Intent i = new Intent(a, MainActivity.class).setAction("installed").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      Intent i = new Intent("com.taneutn.namupanel.INSTALLED").setPackage(a.getPackageName());
       int fl = PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-      s.commit(PendingIntent.getActivity(a, 1, i, fl).getIntentSender());
+      s.commit(PendingIntent.getBroadcast(a, 1, i, fl).getIntentSender());
     }
     f.delete();
   }

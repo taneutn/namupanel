@@ -32,9 +32,10 @@ public class PanelService extends AccessibilityService {
   final Map<String, String> icons = new HashMap<>();
   WindowManager wm; View bar, warm; WindowManager.LayoutParams barLp;
   Dialog dlg; WebView web; GradientDrawable bg;
-  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 600; boolean want, jsOk, shotOk; long mute; Bitmap soft, deep; View back; android.animation.ValueAnimator grow;
+  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 0; boolean want, jsOk, shotOk; long mute; Bitmap soft, deep; View back; android.animation.ValueAnimator grow;
 
-  float den() { return getResources().getDisplayMetrics().density; }
+  /** 접었다 펴거나 화면 배율을 바꿔도 맞도록, 지금 화면의 실제 배율을 읽는다. */
+  float den() { if (wm == null) return getResources().getDisplayMetrics().density; DisplayMetrics m = new DisplayMetrics(); wm.getDefaultDisplay().getRealMetrics(m); return m.density; }
   int dp(float v) { return Math.round(v * den()); }
   SharedPreferences pref() { return getSharedPreferences("p", 0); }
 
@@ -89,7 +90,13 @@ public class PanelService extends AccessibilityService {
   /** 언어를 바꾼 뒤 패널 화면을 새로 읽는다. */
   void relang() { close(); if (web != null) { loaded = false; web.reload(); } }
   void drop(View v) { if (v != null) try { wm.removeView(v); } catch (Exception ignored) { } }
-  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip(); }
+  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); close(); strip();
+    String k = c.densityDpi + "/" + c.screenWidthDp + "/" + c.screenHeightDp; if (k.equals(shape)) return; shape = k;
+    scrap(); ui.removeCallbacks(remake); ui.postDelayed(remake, 600);
+  }
+  String shape = ""; final Runnable remake = () -> { if (self == this && web == null) make(); };
+  /** 화면 크기나 배율이 바뀌면 예전 배율이 남지 않게 패널 화면을 새로 만든다. */
+  void scrap() { if (web == null) return; WebView w = web; web = null; dlg = null; loaded = false; if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w); w.destroy(); drop(back); back = null; soft = deep = null; }
 
   int statusH() { int id = getResources().getIdentifier("status_bar_height", "dimen", "android"); return id > 0 ? getResources().getDimensionPixelSize(id) : dp(28); }
   Point screen() { Point p = new Point(); wm.getDefaultDisplay().getRealSize(p); return p; }
@@ -165,7 +172,8 @@ public class PanelService extends AccessibilityService {
 
   void make() {
     web = new WebView(this); web.setBackgroundColor(0); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100); s.setBlockNetworkLoads(true);
+    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setBuiltInZoomControls(false);
+    int ww = width(cur), hh = height(); web.measure(View.MeasureSpec.makeMeasureSpec(ww, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY)); web.layout(0, 0, ww, hh); s.setBlockNetworkLoads(true);
     web.addJavascriptInterface(new Bridge(), "Native");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
@@ -221,10 +229,10 @@ public class PanelService extends AccessibilityService {
       Point p = screen(); WindowManager.LayoutParams l = lp(p.x, p.y, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); l.windowAnimations = R.style.Anim_f;
       try { wm.addView(back, l); } catch (Exception e) { back = null; }
     }
-    try { dlg.show(); } catch (Exception e) { Log.e("namupanel", "show", e); }
+    try { dlg.show(); js("NP.shown()"); } catch (Exception e) { Log.e("namupanel", "show", e); }
   }
   int width(String id) { return Math.min(dp(id.equals("q") ? 440 : 580), screen().x - 2 * dp(12)); }
-  int height() { return Math.min(dp(wantH), screen().y - statusH() - dp(32)); }
+  int height() { return Math.min(wantH > 0 ? wantH : dp(600), screen().y - statusH() - dp(32)); }
   void resize() {
     if (dlg == null || !dlg.isShowing()) return;
     WindowManager.LayoutParams l = dlg.getWindow().getAttributes(); int to = height();
@@ -448,9 +456,10 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k)); }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
     @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }
-    @JavascriptInterface public int width(String id) { return Math.round(PanelService.this.width(id) / den()); }
-    @JavascriptInterface public int screenWidth() { return Math.round(screen().x / den()); }
-    @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > 80 && h != wantH) { wantH = h; resize(); } }); }
+    @JavascriptInterface public int width(String id) { return PanelService.this.width(id); }
+    @JavascriptInterface public void diag(String s) { pref().edit().putString("ui", s + " den=" + den() + " res=" + getResources().getDisplayMetrics().density + " scr=" + screen()).apply(); }
+    @JavascriptInterface public int screenWidth() { return screen().x; }
+    @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > dp(60) && h != wantH) { wantH = h; resize(); } }); }
     @JavascriptInterface public void set(String k, double v) { ui.post(() -> {
       try {
         if (k.equals("vol")) PanelService.this.vol(v);
