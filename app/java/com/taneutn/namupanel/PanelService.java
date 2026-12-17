@@ -32,7 +32,7 @@ public class PanelService extends AccessibilityService {
   final Map<String, String> icons = new HashMap<>();
   WindowManager wm; View bar, warm; WindowManager.LayoutParams barLp;
   Dialog dlg; WebView web; GradientDrawable bg;
-  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 600;
+  String cur = "q", artKey, art = ""; boolean mid, loaded, torch; String torchId; int wantH = 600; boolean want; android.animation.ValueAnimator grow;
 
   float den() { return getResources().getDisplayMetrics().density; }
   int dp(float v) { return Math.round(v * den()); }
@@ -49,6 +49,7 @@ public class PanelService extends AccessibilityService {
         @Override public void onTorchModeChanged(String id, boolean on) { if (id.equals(torchId)) { torch = on; changed(); } } }, ui);
     } catch (Exception ignored) { }
     strip();
+    ui.postDelayed(() -> { if (self == this && web == null) make(); }, 800);
   }
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
   @Override public void onDestroy() { clean(); super.onDestroy(); }
@@ -88,7 +89,23 @@ public class PanelService extends AccessibilityService {
     if (getSystemService(KeyguardManager.class).isKeyguardLocked()) { performGlobalAction(at < .5f ? GLOBAL_ACTION_NOTIFICATIONS : GLOBAL_ACTION_QUICK_SETTINGS); return; }
     mid = at >= 1 / 3f && at <= 2 / 3f;
     if (!mid) cur = at < .5f ? "n" : "q";
-    open();
+    pref().edit().putString("last", cur).apply(); open();
+  }
+
+  /** 패널 밖에서 쓸어내리면 그쪽 창을 열고, 그냥 누르면 닫는다. */
+  class Pane extends Dialog {
+    boolean out, hit; float x, y;
+    Pane(Context c) { super(c); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+      if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+        View d = getWindow().getDecorView(); x = e.getRawX(); y = e.getRawY(); hit = false;
+        out = e.getX() < 0 || e.getY() < 0 || e.getX() > d.getWidth() || e.getY() > d.getHeight();
+      }
+      if (!out) return super.dispatchTouchEvent(e);
+      if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !hit && e.getRawY() - y > dp(24) && e.getRawY() - y > Math.abs(e.getRawX() - x)) { hit = true; pull(x / screen().x); }
+      else if (e.getActionMasked() == MotionEvent.ACTION_UP && !hit) PanelService.this.close();
+      return true;
+    }
   }
 
   void make() {
@@ -97,35 +114,58 @@ public class PanelService extends AccessibilityService {
     web.addJavascriptInterface(new Bridge(), "Native");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-      @Override public void onPageFinished(WebView v, String u) { loaded = true; js("NP.open('" + cur + "')"); } });
+      @Override public void onPageFinished(WebView v, String u) { loaded = true; if (want) open(); } });
     web.loadUrl("file:///android_asset/index.html");
-    dlg = new Dialog(new ContextThemeWrapper(this, R.style.Panel)); dlg.setContentView(web, new ViewGroup.LayoutParams(-1, -1)); dlg.setCanceledOnTouchOutside(true);
-    dlg.setOnDismissListener(d -> { if (web != null) { js("NP.closed()"); web.onPause(); } });
+    dlg = new Pane(new ContextThemeWrapper(this, R.style.Panel)); dlg.setContentView(web, new ViewGroup.LayoutParams(-1, -1)); dlg.setCanceledOnTouchOutside(true);
+    dlg.setOnDismissListener(d -> { if (web != null && !want && !dlg.isShowing()) { js("NP.closed()"); web.onPause(); } });
     bg = new GradientDrawable(); bg.setCornerRadius(dp(44));
     Window w = dlg.getWindow(); w.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY); w.setFormat(PixelFormat.TRANSLUCENT);
-    w.setBackgroundDrawable(bg); w.setGravity(Gravity.TOP | Gravity.START); w.setWindowAnimations(android.R.style.Animation_Dialog);
+    w.setBackgroundDrawable(bg); w.setGravity(Gravity.TOP | Gravity.START); 
     w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_DIM_BEHIND);
   }
   boolean dark() { return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
+  /** 지금 cur/mid 위치로 연다. 이미 열려 있으면 닫히는 움직임과 겹쳐 새 자리에서 열린다. */
   void open() {
     if (bar == null) return;
-    if (web == null) make();
-    place(); web.onResume();
-    try { if (!dlg.isShowing()) dlg.show(); } catch (Exception e) { Log.e("namupanel", "show", e); return; }
-    if (loaded) js("NP.open('" + cur + "')");
+    want = true;
+    if (web == null) { make(); return; }
+    if (!loaded) return;
+    if (dlg.isShowing()) dlg.dismiss();
+    web.onResume();
+    web.evaluateJavascript("NP.open('" + cur + "')", v -> ui.postDelayed(reveal, 16));
+    ui.removeCallbacks(reveal); ui.postDelayed(reveal, 300);
+  }
+  final Runnable reveal = this::reveal;
+  void reveal() {
+    ui.removeCallbacks(reveal);
+    if (!want || dlg == null || bar == null) return;
+    want = false; place();
+    try { dlg.show(); } catch (Exception e) { Log.e("namupanel", "show", e); }
+  }
+  int width(String id) { return Math.min(dp(id.equals("q") ? 440 : 580), screen().x - 2 * dp(12)); }
+  int height() { return Math.min(dp(wantH), screen().y - statusH() - dp(32)); }
+  void resize() {
+    if (dlg == null || !dlg.isShowing()) return;
+    WindowManager.LayoutParams l = dlg.getWindow().getAttributes(); int to = height();
+    if (grow != null) grow.cancel();
+    if (l.height == to) return;
+    grow = android.animation.ValueAnimator.ofInt(l.height, to); grow.setDuration(260); grow.setInterpolator(new android.view.animation.PathInterpolator(.2f, .8f, .2f, 1));
+    grow.addUpdateListener(a -> { if (dlg == null || !dlg.isShowing()) { a.cancel(); return; } Window w = dlg.getWindow(); WindowManager.LayoutParams x = w.getAttributes(); x.height = (int) a.getAnimatedValue(); w.setAttributes(x); });
+    grow.start();
   }
   void place() {
     if (dlg == null) return;
-    Point p = screen(); int m = dp(12), top = statusH() + dp(4), w = Math.min(dp(cur.equals("q") ? 440 : 580), p.x - 2 * m);
+    if (grow != null) grow.cancel();
+    Point p = screen(); int m = dp(12), top = statusH() + dp(4), w = width(cur);
     Window win = dlg.getWindow(); boolean blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled();
     bg.setColor(dark() ? (blur ? 0x8C4C5053 : 0xF2383C3F) : (blur ? 0xB0E4E8EC : 0xF5E4E8EC));
     if (Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(blur ? dp(38) : 0);
     WindowManager.LayoutParams l = win.getAttributes(); edge(l);
-    l.token = barLp.token; l.width = w; l.height = Math.min(dp(wantH), p.y - top - dp(28));
+    l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = mid ? R.style.Anim_m : cur.equals("q") ? R.style.Anim_q : R.style.Anim_n;
     l.x = mid ? (p.x - w) / 2 : cur.equals("q") ? p.x - w - m : m; l.y = top; l.dimAmount = .2f; l.setTitle("나무패널");
     win.setAttributes(l);
   }
-  void close() { if (dlg != null && dlg.isShowing()) dlg.dismiss(); }
+  void close() { want = false; if (dlg != null && dlg.isShowing()) dlg.dismiss(); }
   void js(String s) { if (web != null && loaded) web.evaluateJavascript(s, null); }
   final Runnable push = () -> { if (dlg != null && dlg.isShowing()) js("NP.sync()"); };
   static void changed() { PanelService s = self; if (s != null) { s.ui.removeCallbacks(s.push); s.ui.postDelayed(s.push, 150); } }
@@ -254,8 +294,10 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public String state() { return PanelService.this.state(); }
     @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k)); }
     @JavascriptInterface public void close() { ui.post(PanelService.this::close); }
-    @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); place(); }); }
-    @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > 80 && h != wantH) { wantH = h; place(); } }); }
+    @JavascriptInterface public void show(String id) { ui.post(() -> { cur = id.equals("n") ? "n" : "q"; pref().edit().putString("last", cur).apply(); open(); }); }
+    @JavascriptInterface public int width(String id) { return Math.round(PanelService.this.width(id) / den()); }
+    @JavascriptInterface public int screenWidth() { return Math.round(screen().x / den()); }
+    @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > 80 && h != wantH) { wantH = h; resize(); } }); }
     @JavascriptInterface public void set(String k, double v) { ui.post(() -> {
       try {
         if (k.equals("vol")) am().setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(v / 100 * am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0);

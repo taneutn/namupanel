@@ -8,4 +8,7 @@
     <item name="android:windowMinWidthMajor">0dp</item>
     <item name="android:windowMinWidthMinor">0dp</item>
   </style>
+  <style name="Anim_q"><item name="android:windowEnterAnimation">@anim/in_q</item><item name="android:windowExitAnimation">@anim/out_q</item></style>
+  <style name="Anim_n"><item name="android:windowEnterAnimation">@anim/in_n</item><item name="android:windowExitAnimation">@anim/out_n</item></style>
+  <style name="Anim_m"><item name="android:windowEnterAnimation">@anim/in_m</item><item name="android:windowExitAnimation">@anim/out_m</item></style>
 </resources>
