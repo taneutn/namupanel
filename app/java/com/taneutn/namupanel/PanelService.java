@@ -2,12 +2,14 @@ package com.taneutn.namupanel;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.*;
+import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.hardware.camera2.*;
+import android.hardware.input.InputManager;
 import android.location.LocationManager;
 import android.media.*;
 import android.media.session.*;
@@ -49,8 +51,9 @@ public class PanelService extends AccessibilityService {
     boolean n = has(s, sys("accessibility_desc_notification_shade"), "알림 창", "通知シェード", "通知パネル", "notification shade", "通知栏", "通知面板") || c.contains("notificationshade");
     if (!q && !n) { if (s.length() > 4) pref().edit().putString("seen", (e.getClassName() + " " + s).substring(0, Math.min(160, (e.getClassName() + " " + s).length()))).apply(); return; }
     long now = SystemClock.uptimeMillis();
-    // 손을 대지 않았는데 방금 알림이 왔다면, 원래 알림창이 열린 게 아니라 알림 팝업이 뜬 것이다
-    if (now - downAt > 8000 && now - NotiService.postedAt < 6000) return;
+    // 손을 대지 않았는데 방금 알림이 왔거나 알람·전화처럼 급한 알림이 떠 있다면,
+    // 원래 알림창이 열린 게 아니라 시스템이 알림 팝업을 띄운 것이다. 이때는 나무패널을 내리지 않는다.
+    if (now - downAt > 8000 && (now - NotiService.postedAt < 10000 || urgentActive())) return;
     boolean again = now < mute; mute = now + 900; hush();
     if (!again) log("event " + (q ? "qs" : "shade"));
     if (again || want || dlg != null && dlg.isShowing()) return;
@@ -61,12 +64,21 @@ public class PanelService extends AccessibilityService {
   }
   static boolean has(String s, String... w) { for (String x : w) if (x != null && x.length() > 1 && s.contains(x.toLowerCase(Locale.ROOT).replaceAll("[.。]$", ""))) return true; return false; }
   String sys(String name) { try { android.content.res.Resources r = getPackageManager().getResourcesForApplication("com.android.systemui"); return r.getString(r.getIdentifier(name, "string", "com.android.systemui")); } catch (Exception e) { return null; } }
+  /** 지금 떠 있는 알림 중에 알람·전화·전체 화면처럼 급한 알림이 있는지. */
+  boolean urgentActive() {
+    for (StatusBarNotification n : NotiService.all()) try { Notification x = n.getNotification(); if (x != null && Popup.urgent(x)) return true; } catch (Exception ignored) { }
+    return false;
+  }
   final Popup popup = new Popup(this);
   boolean popOn() { return pref().getBoolean("pop", false) && canSec(); }
   /** 새 알림이 왔을 때. 원래 팝업을 꺼 둔 경우에만 대신 보여 준다. */
   String peek(StatusBarNotification n) {
     if (self != this || !popOn()) return "Namu 알림 팝업이 꺼져 있음";
-    if (dlg != null && dlg.isShowing()) return "패널이 열려 있어서 건너뜀";
+    if (dlg != null && dlg.isShowing()) {
+      // 패널이 열려 있어도 알람·전화 같은 급한 알림은 패널을 접고 팝업으로 보여 준다
+      if (!Popup.urgent(n.getNotification())) return "패널이 열려 있어서 건너뜀";
+      close();
+    }
     if (!getSystemService(PowerManager.class).isInteractive() || getSystemService(KeyguardManager.class).isKeyguardLocked()) return "잠금 화면이라 건너뜀";
     return popup.show(n);
   }
@@ -112,6 +124,12 @@ public class PanelService extends AccessibilityService {
       }
     } catch (Exception ignored) { }
     front(); strip(); applyPop(true); NotiService.wake(this);
+    try { getSystemService(InputManager.class).registerInputDeviceListener(penInput, ui); } catch (Exception ignored) { }
+    try {
+      IntentFilter pf = new IntentFilter(); pf.addAction(BluetoothAdapter.ACTION_STATE_CHANGED); pf.addAction(BluetoothDevice.ACTION_ACL_CONNECTED); pf.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED); pf.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+      registerReceiver(penBt, pf);
+    } catch (Exception ignored) { }
+    ui.removeCallbacks(tick); ui.postDelayed(tick, 5000);
     getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
     Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
     IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
@@ -123,6 +141,8 @@ public class PanelService extends AccessibilityService {
   void clean() {
     ui.removeCallbacksAndMessages(null);
     if (self != null) { popup.hide(); applyPop(false); if (torchCb != null) getSystemService(CameraManager.class).unregisterTorchCallback(torchCb); getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
+    try { getSystemService(InputManager.class).unregisterInputDeviceListener(penInput); } catch (Exception ignored) { }
+    try { unregisterReceiver(penBt); } catch (Exception ignored) { }
     scanStop(); self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -402,6 +422,13 @@ public class PanelService extends AccessibilityService {
   void js(String s) { if (web != null && loaded) web.evaluateJavascript(s, null); }
   final Runnable push = () -> { if (dlg != null && dlg.isShowing()) js("NP.sync()"); };
   static void changed() { PanelService s = self; if (s != null) { s.ui.removeCallbacks(s.push); s.ui.postDelayed(s.push, 150); } }
+  final Runnable tick = new Runnable() { @Override public void run() { if (self != PanelService.this) return; if (dlg != null && dlg.isShowing()) push.run(); ui.postDelayed(this, 5000); } };
+  final InputManager.InputDeviceListener penInput = new InputManager.InputDeviceListener() {
+    @Override public void onInputDeviceAdded(int id) { changed(); }
+    @Override public void onInputDeviceRemoved(int id) { changed(); }
+    @Override public void onInputDeviceChanged(int id) { changed(); }
+  };
+  final BroadcastReceiver penBt = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { changed(); } };
 
   String appName(String p) { try { PackageManager m = getPackageManager(); return m.getApplicationLabel(m.getApplicationInfo(p, 0)).toString(); } catch (Exception e) { return p; } }
   synchronized String appIcon(String p) {
@@ -591,18 +618,118 @@ public class PanelService extends AccessibilityService {
   AudioManager am() { return getSystemService(AudioManager.class); }
   NotificationManager nm() { return getSystemService(NotificationManager.class); }
 
+  static boolean btOk(Context c) {
+    if (Build.VERSION.SDK_INT < 31) return true;
+    return c.checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED;
+  }
+  static String btName(BluetoothDevice d) {
+    String n = null;
+    try { n = d.getName(); } catch (Exception ignored) { }
+    if (n == null && Build.VERSION.SDK_INT >= 30) try { n = d.getAlias(); } catch (Exception ignored) { }
+    return n == null ? "" : n;
+  }
+  static boolean penName(String n) {
+    if (n == null) return false;
+    String s = n.toLowerCase(Locale.ROOT).trim();
+    if (s.isEmpty()) return false;
+    if (s.matches(".*(headphone|headset|earbud|earphone|buds|speaker|soundbar|mouse|keyboard|watch|band|airpod|freebuds|phone|tv|car|printer|gamepad|controller).*")) return false;
+    return s.matches(".*(\\bpen\\b|\\bstylus\\b|precision\\s*pen|tab\\s*pen|smart\\s*pen|lenovo.*(pen|stylus)|ap[56]00[a-z]?|zg38\\w*|\\blpp\\b|\\bmpp\\b).*");
+  }
+  static boolean isPenBt(BluetoothDevice d) { return d != null && penName(btName(d)); }
+  static int hidHost() { try { return BluetoothProfile.class.getField("HID_HOST").getInt(null); } catch (Throwable t) { return 4; } }
+  static boolean btConnected(BluetoothManager bm, BluetoothAdapter a, BluetoothDevice d, int profile) {
+    try { if (bm.getConnectionState(d, profile) == BluetoothProfile.STATE_CONNECTED) return true; } catch (Throwable ignored) { }
+    try { java.lang.reflect.Method m = BluetoothDevice.class.getMethod("isConnected", int.class); Object r = m.invoke(d, profile); if (Boolean.TRUE.equals(r)) return true; } catch (Throwable ignored) { }
+    return false;
+  }
+  /** 레노버 펜(블루투스 스타일러스 입력장치 또는 블루투스 펜)의 연결 상태와 배터리. */
+  static JSONObject pen(Context c) {
+    JSONObject o = new JSONObject(); boolean on = false; int bat = -1; String src = "";
+    try {
+      InputManager im = c.getSystemService(InputManager.class);
+      if (im != null) for (int id : im.getInputDeviceIds()) {
+        InputDevice d = im.getInputDevice(id); if (d == null) continue;
+        int s = d.getSources();
+        boolean bl = (s & InputDevice.SOURCE_BLUETOOTH_STYLUS) == InputDevice.SOURCE_BLUETOOTH_STYLUS, st = (s & InputDevice.SOURCE_STYLUS) != 0;
+        if (!bl && !st) continue;
+        boolean hasBat = false; int cap = -1;
+        if (Build.VERSION.SDK_INT >= 31) {
+          try {
+            android.hardware.BatteryState bs = d.getBatteryState();
+            if (bs != null && bs.isPresent()) { hasBat = true; float f = bs.getCapacity(); if (f >= 0 && f <= 1) cap = Math.round(f * 100); }
+          } catch (Throwable ignored) { }
+        }
+        if (bl) { on = true; if (src.isEmpty()) src = "btstylus"; if (cap >= 0) bat = cap; }
+        else if (st && hasBat) { on = true; if (src.isEmpty()) src = "stylus"; if (cap >= 0) bat = cap; }
+      }
+    } catch (Throwable ignored) { }
+    if (!on && btOk(c)) {
+      try {
+        BluetoothManager bm = c.getSystemService(BluetoothManager.class); BluetoothAdapter a = bm == null ? null : bm.getAdapter();
+        if (a != null && a.isEnabled()) {
+          for (int pid : new int[]{BluetoothProfile.GATT, BluetoothProfile.GATT_SERVER, hidHost()}) {
+            try { for (BluetoothDevice d : bm.getConnectedDevices(pid)) if (isPenBt(d)) { on = true; src = "bt"; break; } } catch (Throwable ignored) { }
+            if (on) break;
+          }
+          if (!on) try { for (BluetoothDevice d : a.getBondedDevices()) if (isPenBt(d) && (btConnected(bm, a, d, BluetoothProfile.GATT) || btConnected(bm, a, d, hidHost()))) { on = true; src = "bt"; break; } } catch (Throwable ignored) { }
+        }
+      } catch (Throwable ignored) { }
+    }
+    try { o.put("on", on ? 1 : 0).put("bat", bat).put("src", src); } catch (Exception ignored) { }
+    return o;
+  }
+  /** 펜이 안 잡히면 설정의 감지 기록으로 원인을 확인한다. */
+  static String penInfo(Context c) {
+    StringBuilder b = new StringBuilder("pen=");
+    JSONObject p = pen(c); b.append(p.optInt("on")).append(" bat=").append(p.optInt("bat")).append(" src=").append(p.optString("src"));
+    try {
+      InputManager im = c.getSystemService(InputManager.class);
+      if (im != null) for (int id : im.getInputDeviceIds()) {
+        InputDevice d = im.getInputDevice(id); if (d == null) continue;
+        int s = d.getSources(); if ((s & InputDevice.SOURCE_STYLUS) == 0 && (s & InputDevice.SOURCE_BLUETOOTH_STYLUS) == 0) continue;
+        b.append(" in=").append(d.getName()).append(":").append(Integer.toHexString(s));
+        if (Build.VERSION.SDK_INT >= 31) try { android.hardware.BatteryState bs = d.getBatteryState(); if (bs != null && bs.isPresent()) b.append(":bat=").append(Math.round(bs.getCapacity() * 100)); } catch (Throwable ignored) { }
+      }
+    } catch (Throwable ignored) { }
+    if (btOk(c)) try {
+      BluetoothManager bm = c.getSystemService(BluetoothManager.class); BluetoothAdapter a = bm == null ? null : bm.getAdapter();
+      if (a != null && a.isEnabled()) {
+        for (int pid : new int[]{BluetoothProfile.GATT, BluetoothProfile.GATT_SERVER, hidHost()}) try { for (BluetoothDevice d : bm.getConnectedDevices(pid)) b.append(" bt").append(pid).append("=").append(btName(d)); } catch (Throwable ignored) { }
+        try { for (BluetoothDevice d : a.getBondedDevices()) { String n = btName(d); if (penName(n)) b.append(" bond=").append(n); } } catch (Throwable ignored) { }
+      }
+    } catch (Throwable ignored) { }
+    return b.toString();
+  }
+  /** 레노버 설정/기능 화면을 이름으로 찾는다. 기기·언어마다 달라도 열리게 한다. */
+  Intent findLenovo(Context c, String... kws) {
+    PackageManager pm = c.getPackageManager();
+    String[] acts = {"com.android.settings.action.SETTINGS", "com.android.settings.action.IA_SETTINGS", "com.android.settings.action.TEST", "android.service.quicksettings.action.QS_TILE"};
+    for (String act : acts) {
+      List<android.content.pm.ResolveInfo> rs;
+      try { rs = pm.queryIntentActivities(new Intent(act), 0); } catch (Exception e) { continue; }
+      for (android.content.pm.ResolveInfo ri : rs) {
+        if (ri.activityInfo == null || ri.activityInfo.packageName.equals(c.getPackageName())) continue;
+        String label = ""; try { label = String.valueOf(ri.loadLabel(pm)); } catch (Exception ignored) { }
+        String s = (label + " " + ri.activityInfo.name).toLowerCase(Locale.ROOT);
+        for (String k : kws) if (k.length() > 1 && s.contains(k.toLowerCase(Locale.ROOT))) return new Intent().setClassName(ri.activityInfo.packageName, ri.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      }
+    }
+    return null;
+  }
+
   String state() {
     try {
-      JSONObject o = new JSONObject();
-      o.put("wifi", on(() -> getApplicationContext().getSystemService(WifiManager.class).isWifiEnabled())).put("bt", on(() -> glob("bluetooth_on"))).put("torch", torch ? 1 : 0)
+      JSONObject o = new JSONObject(); JSONObject pn = pen(this);
+      o.put("wifi", on(() -> getApplicationContext().getSystemService(WifiManager.class).isWifiEnabled())).put("bt", on(() -> glob("bluetooth_on"))).put("pen", pn.optInt("on")).put("torch", torch ? 1 : 0)
         .put("rot", on(() -> Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION) == 1)).put("air", on(() -> glob("airplane_mode_on")))
         .put("nfc", on(() -> NfcAdapter.getDefaultAdapter(this).isEnabled())).put("data", on(() -> getSystemService(TelephonyManager.class).isDataEnabled()))
         .put("moon", dark() ? 1 : 0).put("save", on(() -> getSystemService(PowerManager.class).isPowerSaveMode())).put("loc", on(() -> getSystemService(LocationManager.class).isLocationEnabled()))
         .put("dnd", on(() -> nm().getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL)).put("eye", warm != null ? 1 : 0)
-        .put("sync", on(ContentResolver::getMasterSyncAutomatically));
+        .put("sync", on(ContentResolver::getMasterSyncAutomatically))
+        .put("vca", on(() -> Settings.Global.getInt(getContentResolver(), "settings_global_video_call_assistant_mode", 0) == 1));
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
-      return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
+      return new JSONObject().put("on", o).put("penBat", pn.optInt("bat", -1)).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
         .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("mute", nm().isNotificationPolicyAccessGranted()).put("swap", pref().getBoolean("swap", false)).put("split", pref().getString("split", "half")).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("ear", earOut() ? 1 : 0).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
@@ -690,6 +817,14 @@ public class PanelService extends AccessibilityService {
         case "outsys": switcher(); return;
         case "wifi_more": set(Settings.ACTION_WIFI_SETTINGS); return;
         case "bt_more": set(Settings.ACTION_BLUETOOTH_SETTINGS); return;
+        case "pen": start(new Intent("com.lenovo.pen.ACTION_SETTINGS"), new Intent().setClassName("com.lenovo.penservice", "com.lenovo.pen.bt.ui.BtSettingsActivity"), new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); return;
+        case "vca": {
+          if (canSec()) { int v = Settings.Global.getInt(cr, "settings_global_video_call_assistant_mode", 0) == 1 ? 0 : 1; Settings.Global.putInt(cr, "settings_global_video_call_assistant_mode", v); changed(); return; }
+          start(new Intent().setClassName("com.zui.camera.assistant", "com.zui.camera.assistant.GlobalVideoCallAssistantActivity"), findLenovo(this, "video call assistant", "비디오 통화", "영상 통화", "화상 통화", "통화 어시스턴트", "视频通话", "ビデオ通話"), new Intent(Settings.ACTION_SETTINGS)); return;
+        }
+        case "work": start(findLenovo(this, "workbench", "워크벤치", "工作台", "无线工作台", "无限工作台", "infinite workbench"), new Intent("com.zui.settings.WORKBENCH_SETTINGS"), new Intent("com.zui.settings.PC_MODE_SETTINGS"), new Intent("com.zui.settings.DW_MODE_SETTINGS"), app("com.zui.desktoplauncher"), new Intent(Settings.ACTION_SETTINGS)); return;
+        case "peri": start(findLenovo(this, "peripheral", "주변 기기 모드", "주변기기 모드", "외부 기기 모드", "外设模式", "周边模式", "周辺機器"), new Intent("com.zui.settings.PERIPHERAL_MODE_SETTINGS"), new Intent("com.zui.settings.ADVANCED_FEATURES"), new Intent(Settings.ACTION_SETTINGS)); return;
+        case "hover": start(findLenovo(this, "hover recognition", "hover to know", "호버 인식", "호버", "悬停", "ホバー"), new Intent("com.lenovo.pen.ACTION_SETTINGS"), new Intent().setClassName("com.lenovo.penservice", "com.lenovo.pen.bt.ui.BtSettingsActivity"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "update": start(self("update")); return;
         case "config": start(self(null)); return;
       }

@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     if (z) row(g, "원래 패널 완전히 막기", orig || !strip ? "‘쓸어내려 열기’가 켜져 있고 ‘원래 패널 켜기’가 꺼져 있을 때만 막아요" : "잠금 화면에서는 원래 알림창을 쓸 수 있어요", bk ? "켜짐" : "꺼짐", bk, v -> { pref().edit().putBoolean("block", !bk).apply(); block(); draw(); });
     else row(g, "원래 패널 완전히 막기 (ADB)", "알림창·퀵패널 모두 아예 안 열리게 해요. 재부팅하면 풀려요", "명령어", true, v -> new AlertDialog.Builder(this).setTitle(t("원래 패널 완전히 막기 (ADB)"))
       .setItems(new String[]{t("막는 명령어 복사"), t("다시 푸는 명령어 복사")}, (d, i) -> copy("adb shell cmd statusbar send-disable-flag " + (i == 0 ? "statusbar-expansion" : "none"))).show());
-    String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("act", "") + "\n" + "pop " + pref().getBoolean("pop", false) + " listen=" + (NotiService.self != null) + " " + pref().getString("peek", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "")).trim();
+    String seen = ("v" + version() + " " + pref().getString("ui", "") + "\n" + pref().getString("act", "") + "\n" + "pop " + pref().getBoolean("pop", false) + " listen=" + (NotiService.self != null) + " " + pref().getString("peek", "") + "\n" + pref().getString("vol", "") + "\n" + pref().getString("seen", "") + "\n" + PanelService.penInfo(this)).trim();
     if (!seen.isEmpty()) row(g, "감지 기록", "문제가 있으면 복사해서 알려 주세요", "복사", true, v -> copy(seen));
     String lg = Lang.pref(this);
     row(g, "언어", "자동은 기기 언어를 따라가요", lg.isEmpty() ? "자동" : lg.equals("ja") ? "日本語" : "한국어", true, v -> new AlertDialog.Builder(this).setTitle(t("언어"))
