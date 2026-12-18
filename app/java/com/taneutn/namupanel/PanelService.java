@@ -538,6 +538,22 @@ public class PanelService extends AccessibilityService {
     for (AudioDeviceInfo d : outs()) { String k = kind(d.getType()); if (k == null) continue; if (k.equals("bt") && am().isBluetoothA2dpOn()) return k + d.getAddress(); if (k.equals("spk")) { if (s == null) s = d; } else if (!k.equals("bt")) s = d; }
     return s == null ? "" : kind(s.getType()) + s.getAddress();
   }
+  /** 지금 쓰는 출력이 이어폰·헤드셋인지. 유선은 종류로, 블루투스는 연결된 기기의 등급으로 가린다. */
+  boolean earOut() {
+    String a = active(); if (a.startsWith("ear")) return true; if (!a.startsWith("bt")) return false;
+    try {
+      android.bluetooth.BluetoothAdapter ad = getSystemService(android.bluetooth.BluetoothManager.class).getAdapter(); if (ad == null) return false;
+      String addr = a.substring(2);
+      for (android.bluetooth.BluetoothDevice d : ad.getBondedDevices()) {
+        android.bluetooth.BluetoothClass c = d.getBluetoothClass(); int dc = c == null ? 0 : c.getDeviceClass(), mc = c == null ? 0 : c.getMajorDeviceClass();
+        if (!(dc == 0x404 || dc == 0x408 || dc == 0x410 || (dc == 0 && mc == 0x400))) continue;
+        boolean on = addr.length() > 0 && addr.equalsIgnoreCase(String.valueOf(d.getAddress()));
+        try { on |= (boolean) d.getClass().getMethod("isConnected").invoke(d); } catch (Throwable ignored) { }
+        if (on) return true;
+      }
+    } catch (Throwable ignored) { }
+    return false;
+  }
   JSONArray devices() throws JSONException {
     JSONArray a = new JSONArray(); Set<String> seen = new HashSet<>(); String now = active();
     String me = getResources().getConfiguration().smallestScreenWidthDp >= 600 && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ? t("이 태블릿") : t("이 휴대전화");
@@ -583,13 +599,12 @@ public class PanelService extends AccessibilityService {
         .put("nfc", on(() -> NfcAdapter.getDefaultAdapter(this).isEnabled())).put("data", on(() -> getSystemService(TelephonyManager.class).isDataEnabled()))
         .put("moon", dark() ? 1 : 0).put("save", on(() -> getSystemService(PowerManager.class).isPowerSaveMode())).put("loc", on(() -> getSystemService(LocationManager.class).isLocationEnabled()))
         .put("dnd", on(() -> nm().getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL)).put("eye", warm != null ? 1 : 0)
-        .put("gray", on(() -> sec("accessibility_display_daltonizer_enabled") && Settings.Secure.getInt(getContentResolver(), "accessibility_display_daltonizer", -1) == 0))
-        .put("inv", on(() -> sec("accessibility_display_inversion_enabled"))).put("sync", on(ContentResolver::getMasterSyncAutomatically));
+        .put("sync", on(ContentResolver::getMasterSyncAutomatically));
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("mute", nm().isNotificationPolicyAccessGranted()).put("swap", pref().getBoolean("swap", false)).put("split", pref().getString("split", "half")).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
+        .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("mute", nm().isNotificationPolicyAccessGranted()).put("swap", pref().getBoolean("swap", false)).put("split", pref().getString("split", "half")).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("ear", earOut() ? 1 : 0).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
   }
 
@@ -625,7 +640,7 @@ public class PanelService extends AccessibilityService {
   JSONArray fast() {
     JSONArray a = new JSONArray(Arrays.asList("torch", "eye", "sync", "snd"));
     if (Settings.System.canWrite(this)) a.put("rot"); if (nm().isNotificationPolicyAccessGranted()) a.put("dnd");
-    if (canSec()) a.put("loc").put("inv").put("gray"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
+    if (canSec()) a.put("loc"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
     return a;
   }
   /** want: 1 켜기, 0 끄기, -1 모름. */
@@ -650,10 +665,6 @@ public class PanelService extends AccessibilityService {
         case "eye": if (warm != null) { drop(warm); warm = null; } else { View v = new View(this); v.setBackgroundColor(0x33FF8A1E); wm.addView(v, lp(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)); warm = v; } break;
         case "loc": if (!canSec()) { set(Settings.ACTION_LOCATION_SOURCE_SETTINGS); return; }
           Settings.Secure.putInt(cr, "location_mode", getSystemService(LocationManager.class).isLocationEnabled() ? 0 : 3); break;
-        case "inv": if (!canSec()) { set("android.settings.COLOR_INVERSION_SETTINGS", Settings.ACTION_ACCESSIBILITY_SETTINGS); return; }
-          Settings.Secure.putInt(cr, "accessibility_display_inversion_enabled", sec("accessibility_display_inversion_enabled") ? 0 : 1); break;
-        case "gray": if (!canSec()) { set(Settings.ACTION_ACCESSIBILITY_SETTINGS); return; }
-          { boolean g = sec("accessibility_display_daltonizer_enabled"); if (!g) Settings.Secure.putInt(cr, "accessibility_display_daltonizer", 0); Settings.Secure.putInt(cr, "accessibility_display_daltonizer_enabled", g ? 0 : 1); } break;
         case "lock": close(); performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN); return;
         case "power": close(); performGlobalAction(GLOBAL_ACTION_POWER_DIALOG); return;
         case "clear": if (NotiService.self != null) NotiService.self.cancelAllNotifications(); break;
@@ -667,7 +678,7 @@ public class PanelService extends AccessibilityService {
         case "save": set(Settings.ACTION_BATTERY_SAVER_SETTINGS); return;
         case "moon": set(Settings.ACTION_DISPLAY_SETTINGS); return;
         case "book": set(Settings.ACTION_NIGHT_DISPLAY_SETTINGS, Settings.ACTION_DISPLAY_SETTINGS); return;
-        case "eq": set(Settings.ACTION_SOUND_SETTINGS); return;
+        case "eq": start(new Intent().setClassName("com.dolby.daxappui", "com.dolby.daxappui.MainActivity"), app("com.dolby.daxappui"), new Intent(Settings.ACTION_SOUND_SETTINGS)); return;
         case "cast": start(has("com.samsung.android.smartmirroring") ? new Intent().setClassName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.CastingActivity") : null, front("com.samsung.android.smartmirroring", ".*Cast.*Activity"), new Intent(Settings.ACTION_CAST_SETTINGS), new Intent("android.settings.WIFI_DISPLAY_SETTINGS")); return;
         case "near": set("android.settings.CONNECTED_DEVICE_SETTINGS", Settings.ACTION_BLUETOOTH_SETTINGS); return;
         case "hub": start(app("com.samsung.android.oneconnect"), app("com.google.android.apps.chromecast.app"), new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.samsung.android.oneconnect"))); return;
