@@ -63,7 +63,7 @@ class Popup {
   /** 설정에서 눌러 보는 시험용. */
   void demo() {
     Notification n = new Notification.Builder(s, "run").setSmallIcon(R.drawable.ic_stat).setContentTitle("Namu Panel").setContentText(s.t("알림 팝업이 이렇게 나와요")).build();
-    show(new StatusBarNotification(s.getPackageName(), s.getPackageName(), 99, null, android.os.Process.myUid(), 0, 0, n, android.os.Process.myUserHandle(), System.currentTimeMillis()));
+    show(new StatusBarNotification(s.getPackageName(), s.getPackageName(), 99, null, 0, android.os.Process.myUid(), 0, n, android.os.Process.myUserHandle(), android.os.SystemClock.uptimeMillis()));
   }
   void later(boolean urgent) { s.ui.removeCallbacks(end); s.ui.postDelayed(end, urgent ? 60000 : 5000); }
 
