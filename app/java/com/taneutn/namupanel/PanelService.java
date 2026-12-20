@@ -343,6 +343,9 @@ public class PanelService extends AccessibilityService {
   void ready() { if (jsOk && shotOk) reveal(); }
   boolean sysBlur() { return Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled(); }
   int level() { return pref().getInt("blur2", 10); }
+  /** 0=불투명, 100=완전 투명. 기본은 10%만 투명. */
+  int opa() { return Math.max(0, Math.min(90, pref().getInt("opa", 10))); }
+  int panelTint() { int a = Math.round(255 * (100 - opa()) / 100f); return (a << 24) | (dark() ? 0x4C5053 : 0xE4E8EC); }
   /** 패널 자체의 흐림(dp). 배경 흐림 설정을 따라간다. */
   float panelBlur() { return Math.min(38, level() * .9f); }
   @android.annotation.TargetApi(30) void shoot() {
@@ -409,15 +412,18 @@ public class PanelService extends AccessibilityService {
     Point p = screen(); int m = dp(12), top = statusH() + dp(4), w = width(cur);
     ViewGroup.LayoutParams wl = web.getLayoutParams(); if (wl.height != maxH()) { wl.height = maxH(); web.setLayoutParams(wl); }
     Window win = dlg.getWindow(); boolean blur = sysBlur() && level() > 0;
-    bg.setColor(dark() ? (blur ? 0x8C4C5053 : 0xF2383C3F) : (blur ? 0xB0E4E8EC : 0xF5E4E8EC));
+    int tint = panelTint();
+    bg.setColor(tint);
     if (Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(blur ? Math.round(dp(panelBlur()) * clear) : 0);
     WindowManager.LayoutParams l = win.getAttributes(); edge(l);
     l.token = barLp.token; l.width = w; l.height = height(); l.windowAnimations = R.style.Anim_p;
     l.x = mid ? (p.x - w) / 2 : cur.equals("q") != pref().getBoolean("swap", false) ? p.x - w - m : m; l.y = top; l.dimAmount = .2f * clear;
     if (Build.VERSION.SDK_INT >= 31) { if (blur && level() > 0) l.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; else l.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND; l.setBlurBehindRadius(blur ? Math.round(level() * 1.5f * clear) : 0); }
-    skin = deep != null ? new Glass(deep, p, l.x, l.y, dp(44), dark() ? 0x8C4C5053 : 0xB0E4E8EC) : bg; skin.setAlpha(Math.round(255 * clear)); win.setBackgroundDrawable(skin); l.setTitle("Namu Panel");
+    skin = deep != null ? new Glass(deep, p, l.x, l.y, dp(44), tint) : bg; skin.setAlpha(Math.round(255 * clear)); win.setBackgroundDrawable(skin); l.setTitle("Namu Panel");
     win.setAttributes(l);
   }
+  /** 투명도 설정이 바뀌면 열려 있는 패널 바탕을 바로 다시 칠한다. */
+  void reskin() { if (dlg != null && dlg.isShowing()) place(); }
   void close() { want = false; if (dlg != null && dlg.isShowing()) dlg.dismiss(); }
   void js(String s) { if (web != null && loaded) web.evaluateJavascript(s, null); }
   final Runnable push = () -> { if (dlg != null && dlg.isShowing()) js("NP.sync()"); };
@@ -798,6 +804,7 @@ public class PanelService extends AccessibilityService {
         case "timer": start(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 60).putExtra(AlarmClock.EXTRA_SKIP_UI, true)); return;
         case "wifi": set("android.settings.panel.action.WIFI", Settings.ACTION_WIFI_SETTINGS); return;
         case "bt": set(Settings.ACTION_BLUETOOTH_SETTINGS); return;
+        case "share": start(new Intent("com.google.android.gms.RECEIVE_NEARBY").setPackage("com.google.android.gms").setType("*/*"), new Intent("com.google.android.gms.settings.SHARING").setPackage("com.google.android.gms"), new Intent("com.google.android.gms.SHARE_NEARBY").setPackage("com.google.android.gms").setType("*/*"), front("com.samsung.android.app.sharelive", ".*(Share|Main).*Activity"), findLenovo(this, "quick share", "퀵쉐어", "퀵 쉐어", "nearby share", "근처 공유", "クイック共有", "快速分享"), new Intent("android.settings.CONNECTED_DEVICE_SETTINGS"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "data": set("android.settings.panel.action.INTERNET_CONNECTIVITY", Settings.ACTION_DATA_ROAMING_SETTINGS); return;
         case "air": set(Settings.ACTION_AIRPLANE_MODE_SETTINGS); return;
         case "nfc": set("android.settings.panel.action.NFC", Settings.ACTION_NFC_SETTINGS); return;

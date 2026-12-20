@@ -30,6 +30,13 @@ class Shell {
   /** 원래 알림창·퀵패널 막기. 재부팅하면 시스템이 스스로 푼다. */
   static void block(boolean on) { if (ready()) run(null, "cmd", "statusbar", "send-disable-flag", on ? "statusbar-expansion" : "none"); }
   static void grant(Context c) { if (ready() && c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) run(null, "pm", "grant", c.getPackageName(), "android.permission.WRITE_SECURE_SETTINGS"); }
+  /** Shizuku가 재부팅 뒤 스스로 켜지는 데 필요한 권한과 백그라운드 실행을 허용한다. */
+  static void prepareShizuku() {
+    if (!ready()) return;
+    run(null, "pm", "grant", "moe.shizuku.privileged.api", "android.permission.WRITE_SECURE_SETTINGS");
+    run(null, "cmd", "appops", "set", "moe.shizuku.privileged.api", "RUN_IN_BACKGROUND", "allow");
+    run(null, "cmd", "appops", "set", "moe.shizuku.privileged.api", "RUN_ANY_IN_BACKGROUND", "allow");
+  }
 
   static final java.util.List<String> KEYS = java.util.Arrays.asList("wifi", "bt", "data", "nfc", "air", "save", "moon");
   /** 패널 버튼에 맞는 명령들. 빠른 cmd를 먼저 쓰고, 기기가 모르면 느린 svc로 넘어간다. */
