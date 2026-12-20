@@ -1,8 +1,8 @@
 ﻿{
-  "versionCode": 38,
-  "versionName": "1.7.15",
-  "apk": "apk/NamuPanel-1.7.15.apk",
-  "sha256": "076a3a277addf6a24b949f47ae385114f822ea5bce026511df506ac3b37c97ab",
-  "notes": "- 1.7.11 버전 상태로 되돌렸습니다.",
-  "notes_ja": "・1.7.11 の状態に戻しました。"
+  "versionCode": 39,
+  "versionName": "1.7.16",
+  "apk": "apk/NamuPanel-1.7.16.apk",
+  "sha256": "7f0f043733abb093593f1a66feb1d2e3b768406bf7aa811bdb8605da9c3b53db",
+  "notes": "- 1.7.11 기준 상태에서, 재생 중인 미디어가 없을 때는 미디어 카드를 숨기고 재생 중일 때만 보이게 수정했습니다.",
+  "notes_ja": "・1.7.11ベースの状態で、再生中メディアがないときはカードを隠し、再生中のみ表示するようにしました。"
 }

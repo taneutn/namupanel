@@ -288,15 +288,15 @@ function build(){
  const oldMore=$('#more')?.getBoundingClientRect()||null;
  const y0=$('#five')?.scrollTop||0;
  const fv=S.items.find(i=>i[0]==='five'),fh=fiveH(),mv=S.items.find(i=>i[0]==='media'),cells=new Set();let rows=0;
- const mediaCompact=!!mv&&!playerOn&&!edit;
+ const hideMedia=!!mv&&!playerOn&&!edit;
  const html=S.items.map(([k,w,h,x,y])=>{
   const oy=y;
-  if(mediaCompact&&mv&&oy>mv[4])y-=(mv[2]-1);
+  if(hideMedia&&mv&&oy>mv[4])y-=mv[2];
   if(fv&&oy>fv[4])y+=fh-1;
   let ww=w,hh=h;
-  if(k==='media'&&mediaCompact){ww=Math.min(2,w);hh=1;}
+  if(k==='media'&&hideMedia)return '';
   if(k==='five')hh=fh;for(let a=0;a<hh;a++)for(let b=0;b<ww;b++)cells.add(y+a+','+(x+b));rows=Math.max(rows,y+hh);
-  const b=k==='five'?group():k==='media'?card(!playerOn&&!edit):X[k]?sl(k,ww,hh):tile(k,ww,hh),n=X[k]||T[k]?.[0];
+  const b=k==='five'?group():k==='media'?card():X[k]?sl(k,ww,hh):tile(k,ww,hh),n=X[k]||T[k]?.[0];
   return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${hh}/span ${ww}"${edit?` tabindex="0" aria-label="${n||_('버튼 이동')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  // 편집할 때는 빈 칸에 점을 찍어 놓을 자리를 보여 준다
  let dots='';if(edit)for(let a=0;a<rows+2;a++)for(let b=0;b<5;b++)if(!cells.has(a+','+b))dots+=`<i class="dot" data-id=".${a},${b}" style="grid-area:${a+1}/${b+1}"></i>`;
