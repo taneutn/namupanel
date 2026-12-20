@@ -49,9 +49,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:8px;min-width:0}
 .gi em{display:none;font-style:normal;font-size:12px;line-height:13px;max-width:100%;overflow:hidden;color:var(--sub);text-align:center;padding:0 2px}
 .ex .gi em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-.ex .gi em.over{display:block;-webkit-line-clamp:unset;white-space:nowrap;overflow:hidden;text-overflow:clip}
-.ex .gi em.over i{display:inline-block;padding-left:100%;animation:mq 6s linear infinite}
-@keyframes mq{to{transform:translateX(-100%)}}
+
 .pre>*{opacity:0}
 .panel>*,#g>.it,#outV>*,#outV>.od>*{transition:opacity .22s cubic-bezier(.22,.25,0,1)}.solo>*:not(.keep),.solo #g.keep>.it:not(.keep),.solo #outV.keep>*:not(.keep),.solo .od.keep>*:not(.keep){opacity:0!important}.solo .od.keep{background:none;box-shadow:none}.solo .v.keep{background:#55585cb0}.light.solo .v.keep{background:#c9ced4c0}
 .it>#more{position:absolute;bottom:-5px;left:50%;width:64px;height:18px;margin-left:-32px;display:grid;place-items:center}#more::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--sub)}
@@ -276,13 +274,7 @@ function place(html){
    o.querySelector('#more')?.remove();const m=n.querySelector('#more');if(m)o.append(m);return keep(o,n)}
   n._sig=n.innerHTML;return o&&o._sig===n._sig?keep(o,n):n}));
 }
-function fitLabels(){
- $$('.ex .gi em').forEach(e=>{
-  const t=e.dataset.t||e.textContent; e.dataset.t=t; e.classList.remove('over'); e.textContent=t;
-  if(e.scrollHeight<=e.clientHeight+2 && e.scrollWidth<=e.clientWidth+2) return;
-  e.classList.add('over'); e.innerHTML='<i>'+esc(t)+'</i><i aria-hidden="true" style="padding-left:28px">'+esc(t)+'</i>';
- });
-}
+function fitLabels(){}
 function build(){
  const old=spots('#g>.it'),og=edit?spots('#five>.gi'):null,oh=$('#five')?.offsetHeight||0,first=!old.size;
  const oldMore=$('#more')?.getBoundingClientRect()||null;
@@ -314,7 +306,7 @@ function build(){
  const f=$('#five'),nh=f.offsetHeight;
  if(Math.abs(nh-oh)>1){mo(f,[{height:oh+'px'},{height:nh+'px'}]);const now=f.matches('.ex');if(now!==lastEx)[...f.children].forEach((e,i)=>mo(e,i<5?[{transform:`translateY(${now?9:-9}px)`},{transform:'none'}]:[{opacity:0,transform:'translateY(-24px)'},{opacity:1,transform:'none'}],400,i<5?0:Math.min(i/5|0,3)*30))}
  lastEx=f.matches('.ex');
- fitLabels();
+
 }
 function paint(){
  const vu=$('.v[data-v="vol"] use');if(vu)vu.setAttribute('href',earOn?'#i-ear':'#i-note');
