@@ -46,9 +46,9 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .it[data-id="five"]{align-items:start;justify-items:stretch}
 /* 펼친 뒤에는 이름표가 아래 줄에 겹치지 않게 손잡이를 줄 사이 여백으로 내린다. */
 .it[data-id="five"]:has(#five.ex) #more{bottom:-13px}
-.gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:8px;min-width:0}
-.gi em{display:none;font-style:normal;font-size:12px;line-height:13px;max-width:100%;overflow:hidden;color:var(--sub);text-align:center;padding:0 2px}
-.ex .gi em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:4px;min-width:0}
+.gi em{display:none;font-style:normal;font-size:11px;line-height:12px;max-width:100%;overflow:hidden;color:var(--sub);text-align:center;padding:0 2px}
+.ex .gi em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
 .ex .gi em.over{display:block;-webkit-line-clamp:unset;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .ex .gi em.over i{display:inline-block;padding-left:100%;animation:mq 6s linear infinite}
 @keyframes mq{to{transform:translateX(-100%)}}
@@ -221,7 +221,7 @@ const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};for(const k 
 const D=()=>({on:{wifi:1,bt:1,pen:0,rot:1,nfc:1,data:1,moon:1,sync:1},mode:0,snd:0,vol:26,bri:75,V:6,
  items:[['wifi',3,1],['bt',1,1],['torch',1,1],['media',5,2],['five',5,1],['near',3,1],['vol',1,2],['bri',1,2],['snd',1,1],['moon',1,1],['tr',1,1],['pen',1,1],['work',1,1],['vca',1,1],['peri',1,1],['hover',1,1],['share',1,1]],
  grp:['rot','air','eq','nfc','data','hot','save','loc','dnd','eye','book','lock','sync','wall','clear','timer']});
-let S=D(),tk=0,pos=0,playing=false,ex=false,edit=false,trayOn=false,dragId=null,penBat=-1,penName='',savedV=0;
+let S=D(),tk=0,pos=0,playing=false,ex=false,edit=false,trayOn=false,dragId=null,penBat=-1,penName='',savedV=0,widgetApps=[];
 try{const s=JSON.parse(localStorage.qp2||localStorage.qp1);if(s&&s.on){savedV=+s.V||0;const d=D();S={...d,...s,items:s.items||d.items,grp:s.grp||d.grp};delete S.order;if(savedV<3){const x=['cast','hub','pad'],O='wifi,bt,torch,media,five,cast,vol,bri,hub,pad,snd,moon,book,tr,near';if(S.items.map(i=>i[0])+''===O){S.items=d.items;if(!S.grp.includes('book'))S.grp.push('book')}else S.items=S.items.filter(i=>!x.includes(i[0]));S.grp=S.grp.filter(k=>!x.includes(k))}S.grp=S.grp.filter(k=>T[k]);S.items=S.items.filter(i=>T[i[0]]||X[i[0]]||i[0]==='five')}}catch{}
 // 버튼 하나는 [이름, 너비, 높이, 칸, 줄]
 const hit=(a,b)=>a[3]<b[3]+b[1]&&b[3]<a[3]+a[1]&&a[4]<b[4]+b[2]&&b[4]<a[4]+a[2];
@@ -248,9 +248,12 @@ let mt;const say=t=>{$('#msg').textContent=_(t);clearTimeout(mt);mt=setTimeout((
 
 const card=(empty)=>empty?`<div class="card empty"><div class="m0"><span class="ic">${ic('play')}</span><div><strong>${_('재생 중인 미디어 없음')}</strong><small>${_('미디어를 재생하면 여기에 표시돼요')}</small></div></div></div>`:`<div class="card"><header><span class="on"></span><button class="ob" aria-label="${_('소리 출력 기기 선택')}">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="${_('재생 위치')}" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="${_('다음 곡')}">${ic('next')}</button></div></div>`;
 const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} ${_('빼기')}">−</button>`;
-const tile=(k,w,h)=>w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}${k==='pen'?'<b class="pn"></b>':''}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ic(k)}</span><span><span class="lb">${T[k][0]}</span>${T[k][1]?`<small>${T[k][1]}</small>`:''}</span></button>`;
+const wname=k=>{if(!k.startsWith('w:'))return (T[k]&&T[k][0])||k;const p=k.slice(2);const w=widgetApps.find(x=>x.pkg===p);return w?w.name:p.split('.').pop()};
+const wicon=k=>{if(!k.startsWith('w:'))return ic(k);const p=k.slice(2);const w=widgetApps.find(x=>x.pkg===p);return w&&w.icon?`<img alt="" src="${w.icon}" style="width:28px;height:28px;filter:grayscale(1) brightness(10);opacity:.95">`:ic('app')};
+const tile=(k,w,h)=>{const name=wname(k),ico=wicon(k),sub=(T[k]&&T[k][1])||'';return w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${esc(name)}">${ico}${k==='pen'?'<b class="pn"></b>':''}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ico}</span><span><span class="lb">${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;}
 const sl=(k,w,h)=>`<div class="v${w>=h?' hz':''}" data-v="${k}" role="slider" tabindex="0" aria-orientation="${w>=h?'horizontal':'vertical'}" aria-valuemin="0" aria-valuemax="100" aria-label="${X[k]}"><i></i>${ic(k==='vol'?(earOn?'ear':'note'):'sun')}</div>`;
-const group=()=>`<div id="five" class="pill${ex||edit?' ex':''}">${S.grp.map(k=>`<div class="gi${dragId===k?' drag':''}" data-id="${k}"><button class="ic" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button><em>${T[k][0]}</em>${rmb(k,T[k][0])}</div>`).join('')}</div>${S.grp.length>5?`<button id="more" aria-label="${_('버튼 더 보기')}" aria-expanded="${ex}"></button>`:''}`;
+const glabel=k=>k==='air'?_('비행기')+'\n'+_('탑승 모드'):T[k][0];
+const group=()=>`<div id="five" class="pill${ex||edit?' ex':''}">${S.grp.map(k=>`<div class="gi${dragId===k?' drag':''}" data-id="${k}"><button class="ic" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}</button><em>${glabel(k)}</em>${rmb(k,T[k][0])}</div>`).join('')}</div>${S.grp.length>5?`<button id="more" aria-label="${_('버튼 더 보기')}" aria-expanded="${ex}"></button>`:''}`;
 // 모든 움직임은 같은 곡선과 시간을 쓴다 (창이 늘어나는 움직임과도 같다)
 const EASE='cubic-bezier(.22,.25,0,1)',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const mo=(el,fr,ms=400,delay=0)=>!calm&&el&&el.animate(fr,{duration:ms,easing:EASE,delay,fill:'backwards'});
@@ -306,8 +309,10 @@ function build(){
  if(more){const r=more.getBoundingClientRect();if(oldMore&&oldMore.height>0&&r.height>0){const dy=oldMore.top-r.top;if(Math.abs(dy)>1)mo(more,[{transform:`translateY(${dy}px)`},{transform:'none'}]);}}
  if(ex||edit)$('#five').scrollTop=y0;
  const have=new Set([...S.items.map(i=>i[0]),...S.grp]),rest=[...Object.keys(T),...Object.keys(X)].filter(k=>!have.has(k));
- $('#tray').hidden=!edit||!trayOn;$('#tray p').textContent=rest.length?'':_('모두 쓰고 있어요. 버튼의 −를 누르면 여기로 빠져요.');
- $('#tray div').innerHTML=rest.map(k=>`<button data-add="${k}"><span class="ic">${ic(k==='vol'?(earOn?'ear':'note'):k==='bri'?'sun':k==='media'?'play':k)}</span><span>${X[k]||T[k][0]}</span></button>`).join('');
+ const have=new Set([...S.items.map(i=>i[0]),...S.grp]),rest=[...Object.keys(T),...Object.keys(X)].filter(k=>!have.has(k));
+ const wrest=widgetApps.filter(w=>!have.has('w:'+w.pkg));
+ $('#tray').hidden=!edit||!trayOn;$('#tray p').textContent=(rest.length||wrest.length)?'':_('모두 이미 넣었어요. 버튼을 ×로 빼면 다시 보입니다.');
+ $('#tray div').innerHTML=rest.map(k=>`<button data-add="${k}"><span class="ic">${ic(k==='vol'?(earOn?'ear':'note'):k==='bri'?'sun':k==='media'?'play':k)}</span><span>${X[k]||T[k][0]}</span></button>`).join('')+(wrest.length?`<div style="grid-column:1/-1;margin:10px 2px 2px;font-size:13px;color:var(--sub);font-weight:700">${_('위젯 가능한 앱')}</div>`+wrest.map(w=>`<button data-add="w:${esc(w.pkg)}"><span class="ic" style="background:#ffffff18;box-shadow:inset 0 0 0 1px #fff2"><img alt="" src="${w.icon}" style="width:26px;height:26px;filter:grayscale(1) brightness(10) contrast(1.1);opacity:.96"></span><span>${esc(w.name)}</span></button>`).join(''):'');
  paint();media();save();
  if(first)return;
  slide('#g>.it',old);if(og&&og.size&&lastEx)slideIn(og,old);
@@ -467,7 +472,8 @@ for(const id of['q','n']){const p=$('#'+id);let a=null;
  document.addEventListener('pointermove',e=>e.pointerType==='mouse'&&mv(e.clientX,e.clientY));
  for(const x of['touchend','pointerup'])document.addEventListener(x,e=>(x==='touchend'||e.pointerType==='mouse')&&en());document.addEventListener('touchcancel',()=>a=null);
 }
-function setEdit(o){edit=o;trayOn=false;tray0();$('#addB').hidden=!o;if(qsV.isConnected){qsV.remove();$('#q').classList.remove('outing')}if(o)ex=false;else $('#g').scrollTop=0;$('#q').classList.toggle('edit',o);$('#etop').hidden=!o;$('#qtop').hidden=o;$('#torS').hidden=$('#setS').hidden=true;$('#set').setAttribute('aria-expanded',false);build();fit()}
+function loadWidgets(){try{widgetApps=JSON.parse((Native.widgets&&Native.widgets())||'[]')||[]}catch{widgetApps=[]}}
+function setEdit(o){edit=o;trayOn=false;tray0();$('#addB').hidden=!o;if(o)loadWidgets();if(qsV.isConnected){qsV.remove();$('#q').classList.remove('outing')}if(o)ex=false;else $('#g').scrollTop=0;$('#q').classList.toggle('edit',o);$('#etop').hidden=!o;$('#qtop').hidden=o;$('#torS').hidden=$('#setS').hidden=true;$('#set').setAttribute('aria-expanded',false);build();fit()}
 function tray0(){$('#addB').setAttribute('aria-expanded',trayOn);$('#addB span').textContent=_(trayOn?'닫기':'항목 추가')}
 $('#addB').onclick=()=>{trayOn=!trayOn;tray0();$('#tray').hidden=!trayOn;if(trayOn)mo($('#tray'),[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}])};
 $('#qsB').onclick=()=>qs(true);
