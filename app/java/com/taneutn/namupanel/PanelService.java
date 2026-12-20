@@ -796,7 +796,6 @@ public class PanelService extends AccessibilityService {
   void plain(String k) {
     ContentResolver cr = getContentResolver();
     try {
-      if (k != null && k.startsWith("w:")) { String pkg = k.substring(2); start(app(pkg), new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pkg))); return; }
       switch (k) {
         case "torch": if (torch) getSystemService(CameraManager.class).setTorchMode(torchId, false); else light(); break;
         case "rot": if (!Settings.System.canWrite(this)) { start(self(null)); return; }
@@ -859,23 +858,6 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public void act(String k) { ui.post(() -> PanelService.this.act(k, -1)); }
     @JavascriptInterface public void toggle(String k, int on) { ui.post(() -> PanelService.this.act(k, on)); }
     @JavascriptInterface public String icon(String p) { return appIcon(p); }
-    @JavascriptInterface public String widgets() {
-      try {
-        android.appwidget.AppWidgetManager wm = android.appwidget.AppWidgetManager.getInstance(PanelService.this);
-        java.util.List<android.appwidget.AppWidgetProviderInfo> ps = wm == null ? java.util.Collections.emptyList() : wm.getInstalledProviders();
-        JSONArray a = new JSONArray(); java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
-        PackageManager pm = getPackageManager();
-        for (android.appwidget.AppWidgetProviderInfo pi : ps) {
-          if (pi == null || pi.provider == null) continue;
-          String pkg = pi.provider.getPackageName(); if (pkg == null || !seen.add(pkg)) continue;
-          String name = pkg;
-          try { name = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))); } catch (Exception ignored) { }
-          a.put(new JSONObject().put("pkg", pkg).put("name", name).put("icon", appIcon(pkg)));
-          if (a.length() >= 40) break;
-        }
-        return a.toString();
-      } catch (Exception e) { return "[]"; }
-    }
     @JavascriptInterface public String wifi() { return wifiList(); }
     @JavascriptInterface public String bt() { return btList(); }
     @JavascriptInterface public void scan(String k) { ui.post(() -> PanelService.this.scan(k)); }
