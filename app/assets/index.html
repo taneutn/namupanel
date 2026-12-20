@@ -39,15 +39,18 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .c[data-k="pen"]{position:relative}.c[data-k="pen"] .pn{position:absolute;left:0;right:0;bottom:7px;font:700 11px/1 sans-serif;letter-spacing:-.02em;text-align:center;color:inherit;opacity:.92;pointer-events:none}.c[data-k="pen"]:has(.pn:not(:empty)) svg{transform:translateY(-5px)}
 .it>.c{width:min(100%,70px);height:auto;aspect-ratio:1}.c{border-radius:50%;place-self:center;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background .1s,color .1s}
 #g button{transition:transform .08s,background .1s,color .1s}#g button:active{transform:scale(.92)}
-#five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:78px;gap:10px;padding:0;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
-#five.ex{overflow-y:auto}
+#five{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:10px;padding:0;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
+#five.ex{gap:6px;padding:10px 14px;align-content:center;align-content:safe center;overflow-y:auto}
+#five .gi{width:calc((100% - 40px)/5);height:78px;flex:none}
+#five.ex .gi{width:calc((100% - 24px)/5);height:72px}
 /* 펼칠 때 묶음이 칸 가운데에 놓이면 위아래로 튀어 아래 버튼과 겹친다. 위쪽에 고정한 채 아래로 자라게 한다. */
 .it[data-id="five"]{align-items:start;justify-items:stretch}
 /* 펼친 뒤에는 이름표가 아래 줄에 겹치지 않게 손잡이를 줄 사이 여백으로 내린다. */
 .it[data-id="five"]:has(#five.ex) #more{bottom:-13px}
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .gi em{display:none;font-style:normal;font-size:13px;line-height:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
-/* 펼쳐도 아이콘 크기와 자리는 그대로 두고 이름표만 칸 아래쪽에 겹쳐 놓는다. */
+/* 펼치면 아이콘을 칸 위쪽에 두고 이름표를 아래에 붙여 바탕 둥근 모서리 안에 대칭으로 들어오게 한다. */
+.ex .gi{justify-content:flex-start;padding-top:2px}
 .ex .gi em{display:block;position:absolute;left:0;right:0;bottom:0;padding:0 1px;font-size:12px;line-height:13px;text-align:center}
 .pre>*{opacity:0}
 .panel>*,#g>.it,#outV>*,#outV>.od>*{transition:opacity .22s cubic-bezier(.22,.25,0,1)}.solo>*:not(.keep),.solo #g.keep>.it:not(.keep),.solo #outV.keep>*:not(.keep),.solo .od.keep>*:not(.keep){opacity:0!important}.solo .od.keep{background:none;box-shadow:none}.solo .v.keep{background:#55585cb0}.light.solo .v.keep{background:#c9ced4c0}
@@ -130,7 +133,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .nt .a{width:54px;height:54px;flex:none;border-radius:19px;display:grid;place-items:center;color:#fff}
 .nt div{flex:1}.nt b{font-size:17px}.nt small{font-size:14px;color:var(--sub);margin-left:8px;white-space:nowrap}
 .nt p{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt.x p{white-space:normal}
-.nt button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;transition:rotate .2s}.nt.x button{rotate:180deg}
+.nt button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;transition:rotate .2s}.nt:not(.can) button{display:none}.nt.x button{rotate:180deg}
 #ft{display:flex;justify-content:space-between;margin-top:16px}#ft button{min-height:44px;padding:0 24px;border-radius:22px;background:var(--tile)}
 #none{text-align:center;color:var(--sub);padding:18px 0}
 .panel,.mid .panel{position:static;left:0;width:100%;max-height:100vh;background:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;transition:none}.panel{touch-action:pan-y}.panel:not(.open){display:none}
@@ -232,7 +235,7 @@ function settle(list,id){const me=list.find(i=>i[0]===id),rest=list.filter(i=>i!
   if(best){put.push(best);continue}
   o[4]=me[4]+me[2];put.push(o);down(o)}
  return put}
-const fiveH=()=>ex||edit?Math.min(3,Math.max(1,Math.ceil(S.grp.length/5))):1;
+const fiveH=()=>ex||edit?Math.max(1,Math.ceil(S.grp.length/5)):1;
 S.items=norm(S.items);
 {const add=[];if(savedV<5)add.push('pen','work','vca','peri','hover');if(savedV<6)add.push('share');for(const k of add)if(!S.grp.includes(k)&&!S.items.some(i=>i[0]===k))S.items=tidy([...S.items,spot(S.items,k,1,1)]);S.V=6;}
 const save=()=>{try{localStorage.qp2=JSON.stringify(S)}catch{}};
@@ -358,7 +361,7 @@ function torch(o=$('#torS').hidden){if(o&&beamMax<2)return say('이 기기는 �
 // 길게 누르기: Wi-Fi·블루투스는 상세 창, 바로 켜고 끄는 다른 버튼은 설정 화면
 {let t=null,x=0,y=0;const off=()=>{clearTimeout(t);t=null};
 document.addEventListener('pointerdown',e=>{off();const b=e.target.closest('[data-k],#set');if(!b||edit)return;const k=b.dataset.k||'config';x=e.clientX;y=e.clientY;
- t=setTimeout(()=>{t=null;if(k==='wifi'||k==='bt'){sw=Infinity;detail(k)}else if(k==='config'){sw=Infinity;Native.act(k)}else if(k==='torch'){sw=Infinity;torch()}else if(['data','nfc','air','save','moon'].includes(k)&&fast.includes(k)){sw=Infinity;Native.act(k)}},450)});
+ t=setTimeout(()=>{t=null;if(k==='wifi'||k==='bt'){sw=Infinity;detail(k)}else if(k==='config'){sw=Infinity;Native.act(k)}else if(k==='torch'){sw=Infinity;torch()}else if(k==='eq'){sw=Infinity;Native.act('eq_settings')}else if(['data','nfc','air','save','moon'].includes(k)&&fast.includes(k)){sw=Infinity;Native.act(k)}},450)});
 document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x,e.clientY-y)>10)off()});for(const n of['pointerup','pointercancel'])document.addEventListener(n,off)}
 // 편집: 5칸 격자의 원하는 자리에 놓기, 모서리로 크기 조절
 {const g=$('#g');let d=null;
@@ -462,9 +465,10 @@ const when=t=>{const d=new Date(t),h=d.getHours();return _(h<12?'오전':'오후
 const empty=()=>{$('#none').hidden=!!$('.nt');$('#none').textContent=_(access?'알림이 없어요':'Namu Panel 설정에서 알림 접근을 켜 주세요')};
 const row=n=>`<div class="pill nt${open.has(n.key)?' x':''}" data-key="${esc(n.key)}" data-c="${n.clear?1:''}"><span class="a">${icon(n.icon)?`<img alt="" src="${icon(n.icon)}">`:ic('msg')}</span><div><b>${esc(n.title)}</b><small>${when(n.time)}</small><p>${esc(n.text)}</p></div><button aria-label="${_('펼치기')}">${ic('dn')}</button></div>`;
 const open=new Set(),dead=new Map();let shown='';
-const fill=()=>{if(nt)return;const h=N.filter(n=>!(dead.get(n.key)>Date.now())).map(row).join('');if(h!==shown){shown=h;$('#nl').innerHTML=h}empty()};
+const fill=()=>{if(nt)return;const h=N.filter(n=>!(dead.get(n.key)>Date.now())).map(row).join('');if(h!==shown){shown=h;$('#nl').innerHTML=h}
+ $$('#nl>.nt').forEach(t=>{const had=t.classList.contains('x');if(had)t.classList.remove('x');const p=t.querySelector('p'),ok=!!p&&(p.scrollWidth>p.clientWidth+1||p.textContent.includes('\n'));t.classList.toggle('can',ok);if(had&&ok)t.classList.add('x');else if(had)open.delete(t.dataset.key)});empty()};
 const gone=(t,d)=>{t.style.transform=`translateX(${d*110}%)`;t.style.opacity=0;const k=t.dataset.key;dead.set(k,Date.now()+3000);Native.noti(t.dataset.c?'dismiss':'hide',k);setTimeout(()=>{const old=spots('#nl>.nt');t.remove();slide('#nl>.nt',old);shown='';empty()},200)};
-$('#nl').onclick=e=>{const b=e.target.closest('button');const t=e.target.closest('.nt');if(!t)return;const k=t.dataset.key;if(b){const old=spots('#nl>.nt');open.has(k)?open.delete(k):open.add(k);t.classList.toggle('x');slide('#nl>.nt',old);shown=''}else if(Math.abs(e.clientX-nx)<12)Native.noti('open',k)};
+$('#nl').onclick=e=>{const b=e.target.closest('button');const t=e.target.closest('.nt');if(!t)return;const k=t.dataset.key;if(b){if(!t.classList.contains('can'))return;const old=spots('#nl>.nt');open.has(k)?open.delete(k):open.add(k);t.classList.toggle('x');slide('#nl>.nt',old);shown=''}else if(Math.abs(e.clientX-nx)<12)Native.noti('open',k)};
 let nt=null,nx=0;
 $('#nl').addEventListener('pointerdown',e=>{if(!e.target.closest('button')){nt=e.target.closest('.nt');nx=e.clientX;if(nt)nt.setPointerCapture(e.pointerId)}});
 $('#nl').addEventListener('pointermove',e=>{if(nt)nt.style.transform=`translateX(${e.clientX-nx}px)`});

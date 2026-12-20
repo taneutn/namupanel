@@ -731,7 +731,7 @@ public class PanelService extends AccessibilityService {
         .put("nfc", on(() -> NfcAdapter.getDefaultAdapter(this).isEnabled())).put("data", on(() -> getSystemService(TelephonyManager.class).isDataEnabled()))
         .put("moon", dark() ? 1 : 0).put("save", on(() -> getSystemService(PowerManager.class).isPowerSaveMode())).put("loc", on(() -> getSystemService(LocationManager.class).isLocationEnabled()))
         .put("dnd", on(() -> nm().getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL)).put("eye", warm != null ? 1 : 0)
-        .put("sync", on(ContentResolver::getMasterSyncAutomatically))
+        .put("sync", on(ContentResolver::getMasterSyncAutomatically)).put("eq", on(() -> Settings.Global.getInt(getContentResolver(), "dlb_dap_state", 1) == 1))
         .put("vca", on(() -> Settings.Global.getInt(getContentResolver(), "settings_global_video_call_assistant_mode", 0) == 1));
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
@@ -773,11 +773,22 @@ public class PanelService extends AccessibilityService {
   JSONArray fast() {
     JSONArray a = new JSONArray(Arrays.asList("torch", "eye", "sync", "snd"));
     if (Settings.System.canWrite(this)) a.put("rot"); if (nm().isNotificationPolicyAccessGranted()) a.put("dnd");
-    if (canSec()) a.put("loc"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
+    if (canSec()) a.put("loc"); if (canSec() || Shell.ready()) a.put("eq"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
     return a;
+  }
+  /** Dolby Atmos를 켜거나 끈다. 설정 키는 SystemUI 타일과 같은 dlb_dap_state를 쓴다. */
+  void dolby(int want) {
+    if (canSec()) { try { Settings.Global.putInt(getContentResolver(), "dlb_dap_state", want); } catch (Exception e) { Log.e("namupanel", "dolby", e); } changed(); return; }
+    if (Shell.ready()) { Shell.run(ok -> { if (ok) changed(); }, "settings", "put", "global", "dlb_dap_state", String.valueOf(want)); return; }
+    plain("eq_settings");
+  }
+  void dolbySettings() {
+    start(new Intent("com.zui.settings.ACTION_DOLBY_ATMOS_SETTINGS"), new Intent("com.actions.display.dolby.ui"),
+      new Intent().setClassName("com.dolby.daxappui", "com.dolby.daxappui.MainActivity"), app("com.dolby.daxappui"), new Intent(Settings.ACTION_SOUND_SETTINGS));
   }
   /** want: 1 켜기, 0 끄기, -1 모름. */
   void act(String k, int want) {
+    if (k.equals("eq") && want >= 0) { dolby(want); return; }
     if (want >= 0 && Shell.KEYS.contains(k) && Shell.ready()) { Shell.first(ok -> { if (ok) { for (int d : new int[]{50, 600, 2000}) ui.postDelayed(push, d); } else plain(k); }, Shell.toggle(k, want == 1), 0); return; }
     plain(k);
   }
@@ -812,9 +823,11 @@ public class PanelService extends AccessibilityService {
         case "save": set(Settings.ACTION_BATTERY_SAVER_SETTINGS); return;
         case "moon": set(Settings.ACTION_DISPLAY_SETTINGS); return;
         case "book": set(Settings.ACTION_NIGHT_DISPLAY_SETTINGS, Settings.ACTION_DISPLAY_SETTINGS); return;
-        case "eq": start(new Intent().setClassName("com.dolby.daxappui", "com.dolby.daxappui.MainActivity"), app("com.dolby.daxappui"), new Intent(Settings.ACTION_SOUND_SETTINGS)); return;
+        case "eq": if (!canSec() && !Shell.ready()) { dolbySettings(); return; }
+          dolby(Settings.Global.getInt(cr, "dlb_dap_state", 1) == 1 ? 0 : 1); return;
+        case "eq_settings": dolbySettings(); return;
         case "cast": start(has("com.samsung.android.smartmirroring") ? new Intent().setClassName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.CastingActivity") : null, front("com.samsung.android.smartmirroring", ".*Cast.*Activity"), new Intent(Settings.ACTION_CAST_SETTINGS), new Intent("android.settings.WIFI_DISPLAY_SETTINGS")); return;
-        case "near": set("android.settings.CONNECTED_DEVICE_SETTINGS", Settings.ACTION_BLUETOOTH_SETTINGS); return;
+        case "near": start(app("com.motorola.mobiledesktop"), app("com.lenovo.smartconnect"), app("com.zui.smartconnect"), findLenovo(this, "smart connect", "스마트 커넥트", "스마트커넥트", "SmartConnect", "スマートコネクト"), new Intent("android.settings.CONNECTED_DEVICE_SETTINGS"), new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); return;
         case "hub": start(app("com.samsung.android.oneconnect"), app("com.google.android.apps.chromecast.app"), new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.samsung.android.oneconnect"))); return;
         case "pad": start(front("com.samsung.android.app.routines", ".*(Launch|Main|Home).*"), new Intent("android.settings.MODES_SETTINGS"), new Intent("android.settings.ZEN_MODE_SETTINGS"), new Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)); return;
         case "tr": start(app("com.google.android.apps.translate")); return;
