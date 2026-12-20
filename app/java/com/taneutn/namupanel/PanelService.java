@@ -650,7 +650,7 @@ public class PanelService extends AccessibilityService {
   }
   /** 레노버 펜(블루투스 스타일러스 입력장치 또는 블루투스 펜)의 연결 상태와 배터리. */
   static JSONObject pen(Context c) {
-    JSONObject o = new JSONObject(); boolean on = false; int bat = -1; String src = "";
+    JSONObject o = new JSONObject(); boolean on = false; int bat = -1; String src = ""; String name = "";
     try {
       InputManager im = c.getSystemService(InputManager.class);
       if (im != null) for (int id : im.getInputDeviceIds()) {
@@ -665,8 +665,8 @@ public class PanelService extends AccessibilityService {
             if (bs != null && bs.isPresent()) { hasBat = true; float f = bs.getCapacity(); if (f >= 0 && f <= 1) cap = Math.round(f * 100); }
           } catch (Throwable ignored) { }
         }
-        if (bl) { on = true; if (src.isEmpty()) src = "btstylus"; if (cap >= 0) bat = cap; }
-        else if (st && hasBat) { on = true; if (src.isEmpty()) src = "stylus"; if (cap >= 0) bat = cap; }
+        if (bl) { on = true; if (src.isEmpty()) src = "btstylus"; if (cap >= 0) bat = cap; if (name.isEmpty() && d.getName() != null) name = d.getName(); }
+        else if (st && hasBat) { on = true; if (src.isEmpty()) src = "stylus"; if (cap >= 0) bat = cap; if (name.isEmpty() && d.getName() != null) name = d.getName(); }
       }
     } catch (Throwable ignored) { }
     if (!on && btOk(c)) {
@@ -674,14 +674,14 @@ public class PanelService extends AccessibilityService {
         BluetoothManager bm = c.getSystemService(BluetoothManager.class); BluetoothAdapter a = bm == null ? null : bm.getAdapter();
         if (a != null && a.isEnabled()) {
           for (int pid : new int[]{BluetoothProfile.GATT, BluetoothProfile.GATT_SERVER, hidHost()}) {
-            try { for (BluetoothDevice d : bm.getConnectedDevices(pid)) if (isPenBt(d)) { on = true; src = "bt"; break; } } catch (Throwable ignored) { }
+            try { for (BluetoothDevice d : bm.getConnectedDevices(pid)) if (isPenBt(d)) { on = true; src = "bt"; if (name.isEmpty()) { String n = btName(d); if (n != null) name = n; } break; } } catch (Throwable ignored) { }
             if (on) break;
           }
-          if (!on) try { for (BluetoothDevice d : a.getBondedDevices()) if (isPenBt(d) && (btConnected(bm, a, d, BluetoothProfile.GATT) || btConnected(bm, a, d, hidHost()))) { on = true; src = "bt"; break; } } catch (Throwable ignored) { }
+          if (!on) try { for (BluetoothDevice d : a.getBondedDevices()) if (isPenBt(d) && (btConnected(bm, a, d, BluetoothProfile.GATT) || btConnected(bm, a, d, hidHost()))) { on = true; src = "bt"; if (name.isEmpty()) { String n = btName(d); if (n != null) name = n; } break; } } catch (Throwable ignored) { }
         }
       } catch (Throwable ignored) { }
     }
-    try { o.put("on", on ? 1 : 0).put("bat", bat).put("src", src); } catch (Exception ignored) { }
+    try { o.put("on", on ? 1 : 0).put("bat", bat).put("src", src).put("name", name); } catch (Exception ignored) { }
     return o;
   }
   /** 펜이 안 잡히면 설정의 감지 기록으로 원인을 확인한다. */
@@ -735,7 +735,7 @@ public class PanelService extends AccessibilityService {
         .put("vca", on(() -> Settings.Global.getInt(getContentResolver(), "settings_global_video_call_assistant_mode", 0) == 1));
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
-      return new JSONObject().put("on", o).put("penBat", pn.optInt("bat", -1)).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
+      return new JSONObject().put("on", o).put("penBat", pn.optInt("bat", -1)).put("penName", pn.optString("name", "")).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
         .put("vol", am().getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC)).put("bri", Math.min(100, bri)).put("step", 100.0 / am().getStreamMaxVolume(AudioManager.STREAM_MUSIC))
         .put("media", media()).put("ssid", ssid()).put("fast", fast()).put("mute", nm().isNotificationPolicyAccessGranted()).put("swap", pref().getBoolean("swap", false)).put("split", pref().getString("split", "half")).put("flash", torch ? beam * 100.0 / beamMax : 0).put("flashMax", beamMax).put("outs", devices()).put("ear", earOut() ? 1 : 0).put("noti", NotiService.list(this)).put("access", NotiService.self != null).toString();
     } catch (Exception e) { Log.e("namupanel", "state", e); return "{}"; }
