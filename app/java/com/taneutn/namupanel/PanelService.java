@@ -871,6 +871,7 @@ public class PanelService extends AccessibilityService {
     @JavascriptInterface public int width(String id) { return PanelService.this.width(id); }
     @JavascriptInterface public void diag(String s) { pref().edit().putString("ui", s + " den=" + den() + " res=" + getResources().getDisplayMetrics().density + " scr=" + screen()).apply(); }
     @JavascriptInterface public int screenWidth() { return screen().x; }
+    @JavascriptInterface public int nav() { int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android"); return id > 0 ? getResources().getDimensionPixelSize(id) : dp(48); }
     @JavascriptInterface public void size(int h) { ui.post(() -> { if (h > dp(60) && h != wantH) { wantH = h; resize(); } }); }
     @JavascriptInterface public void set(String k, double v) { ui.post(() -> {
       try {

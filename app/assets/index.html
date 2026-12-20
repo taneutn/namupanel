@@ -139,6 +139,11 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 #none{text-align:center;color:var(--sub);padding:18px 0}
 .panel,.mid .panel{position:static;left:0;width:100%;max-height:100vh;background:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;transition:none}.panel{touch-action:pan-y}.panel:not(.open){display:none}
 .nt .a img{width:100%;height:100%;border-radius:19px}.card{background-size:cover;background-position:center}
+.card.empty{padding:14px 16px;display:flex;align-items:center}
+.card.empty .m0{display:flex;align-items:center;gap:12px;min-width:0}
+.card.empty .ic{width:44px;height:44px;flex:none}
+.card.empty strong{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.empty small{display:block;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #n.open{display:flex;flex-direction:column;height:min(var(--qh,680px),100vh);overflow:hidden}#n>*{flex:none}#n>#nl{flex:1 1 0;overflow:hidden auto;scrollbar-width:none;border-radius:30px;overscroll-behavior:contain}#n.outing>#outV{flex:1 1 0;overflow-y:auto;align-content:start;scrollbar-width:none}#n .card{margin-bottom:14px}#n>#none:not([hidden]){margin:0;position:absolute;left:0;right:0;top:55%}
 #black{position:fixed;inset:0;background:#000;z-index:40;color:#777;width:100%}
 </style>
@@ -242,7 +247,7 @@ S.items=norm(S.items);
 const save=()=>{try{localStorage.qp2=JSON.stringify(S)}catch{}};
 let mt;const say=t=>{$('#msg').textContent=_(t);clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',2200)};
 
-const card=()=>`<div class="card"><header><span class="on"></span><button class="ob" aria-label="${_('소리 나갈 기기 선택')}">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="${_('재생 위치')}" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="${_('다음 곡')}">${ic('next')}</button></div></div>`;
+const card=(empty)=>empty?`<div class="card empty"><div class="m0"><span class="ic">${ic('play')}</span><div><strong>${_('재생 중인 미디어 없음')}</strong><small>${_('미디어를 재생하면 여기에 표시돼요')}</small></div></div></div>`:`<div class="card"><header><span class="on"></span><button class="ob" aria-label="${_('소리 출력 기기 선택')}">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="${_('재생 위치')}" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="${_('다음 곡')}">${ic('next')}</button></div></div>`;
 const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} ${_('빼기')}">−</button>`;
 const tile=(k,w,h)=>w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}${k==='pen'?'<b class="pn"></b>':''}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ic(k)}</span><span><span class="lb">${T[k][0]}</span>${T[k][1]?`<small>${T[k][1]}</small>`:''}</span></button>`;
 const sl=(k,w,h)=>`<div class="v${w>=h?' hz':''}" data-v="${k}" role="slider" tabindex="0" aria-orientation="${w>=h?'horizontal':'vertical'}" aria-valuemin="0" aria-valuemax="100" aria-label="${X[k]}"><i></i>${ic(k==='vol'?(earOn?'ear':'note'):'sun')}</div>`;
@@ -283,15 +288,17 @@ function build(){
  const old=spots('#g>.it'),og=edit?spots('#five>.gi'):null,oh=$('#five')?.offsetHeight||0,first=!old.size;
  const oldMore=$('#more')?.getBoundingClientRect()||null;
  const y0=$('#five')?.scrollTop||0;
- const fv=S.items.find(i=>i[0]==='five'),fh=fiveH(),mv=S.items.find(i=>i[0]==='media'),hideMedia=!!mv&&!playerOn&&!edit,cells=new Set();let rows=0;
+ const fv=S.items.find(i=>i[0]==='five'),fh=fiveH(),mv=S.items.find(i=>i[0]==='media'),cells=new Set();let rows=0;
+ const mediaCompact=!!mv&&!playerOn&&!edit;
  const html=S.items.map(([k,w,h,x,y])=>{
   const oy=y;
-  if(hideMedia&&oy>mv[4])y-=mv[2];
+  if(mediaCompact&&mv&&oy>mv[4])y-=(mv[2]-1);
   if(fv&&oy>fv[4])y+=fh-1;
-  if(k==='media'&&hideMedia)return '';
-  if(k==='five')h=fh;for(let a=0;a<h;a++)for(let b=0;b<w;b++)cells.add(y+a+','+(x+b));rows=Math.max(rows,y+h);
-  const b=k==='five'?group():k==='media'?card():X[k]?sl(k,w,h):tile(k,w,h),n=X[k]||T[k]?.[0];
-  return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${h}/span ${w}"${edit?` tabindex="0" aria-label="${n||_('버튼 묶음')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
+  let ww=w,hh=h;
+  if(k==='media'&&mediaCompact){ww=Math.min(2,w);hh=1;}
+  if(k==='five')hh=fh;for(let a=0;a<hh;a++)for(let b=0;b<ww;b++)cells.add(y+a+','+(x+b));rows=Math.max(rows,y+hh);
+  const b=k==='five'?group():k==='media'?card(!playerOn&&!edit):X[k]?sl(k,ww,hh):tile(k,ww,hh),n=X[k]||T[k]?.[0];
+  return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${hh}/span ${ww}"${edit?` tabindex="0" aria-label="${n||_('버튼 이동')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  // 편집할 때는 빈 칸에 점을 찍어 놓을 자리를 보여 준다
  let dots='';if(edit)for(let a=0;a<rows+2;a++)for(let b=0;b<5;b++)if(!cells.has(a+','+b))dots+=`<i class="dot" data-id=".${a},${b}" style="grid-area:${a+1}/${b+1}"></i>`;
  place(dots+html);
@@ -323,7 +330,7 @@ function paint(){
 }
 const cl=(x,a,b)=>Math.min(b,Math.max(a,x));
 const f=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-function media(){const t=tracks[tk];const o=outs.find(x=>x.on);const nm=$('#nm');if(nm)nm.hidden=!playerOn;$$('.card').forEach(c=>{c.querySelector('header .on').textContent=o?o.name:_('이 기기');c.querySelector('strong').textContent=t[0]+(t[1]?'  •  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';c.querySelector('.seek i').style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));const s=c.querySelectorAll('.tm span');s[0].textContent=f(pos);s[1].textContent=f(t[2]);const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',_(playing?'일시정지':'재생'))}})}
+function media(){const t=tracks[tk];const o=outs.find(x=>x.on);const nm=$('#nm');if(nm)nm.hidden=!playerOn;$$('.card').forEach(c=>{if(c.classList.contains('empty'))return;c.querySelector('header .on').textContent=o?o.name:_('이 기기');c.querySelector('strong').textContent=t[0]+(t[1]?'  ·  '+t[1]:'');c.style.backgroundImage=art?`linear-gradient(#0007,#000b),url("${art}")`:'';const seek=c.querySelector('.seek i');if(seek)seek.style.width=pos/t[2]*100+'%';const a=c.querySelector('.seek');if(a){a.setAttribute('aria-valuemax',t[2]);a.setAttribute('aria-valuenow',Math.floor(pos));a.setAttribute('aria-valuetext',f(pos));}const s=c.querySelectorAll('.tm span');if(s[1]){s[0].textContent=f(pos);s[1].textContent=f(t[2]);}const p=c.querySelector('.pp'),w=playing?'pause':'play';if(p&&p.dataset.w!==w){p.dataset.w=w;p.innerHTML=ic(w);p.setAttribute('aria-label',_(playing?'일시정지':'재생'))}})}
 const nxt=()=>Native.media('next',0);
 setInterval(()=>{if(playing&&vis){pos++;if(pos>tracks[0][2])pos=tracks[0][2];media()}},1000);
 
@@ -488,7 +495,7 @@ $('#clr').onclick=()=>$$('.nt').filter(t=>t.dataset.c).forEach((t,i)=>setTimeout
 const clock=()=>{const d=new Date(),h=d.getHours()%12||12;$$('.time').forEach(x=>x.textContent=h+':'+String(d.getMinutes()).padStart(2,'0'));$$('.date').forEach(x=>x.textContent=JA?`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}曜日`:`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`)};
 let qH=680;try{qH=+localStorage.qH||680}catch{}
 // 알림창은 퀵패널과 같은 크기로 두고, 알림이 많으면 안에서 스크롤한다
-const fit=()=>{const p=$('.panel.open');if(!p)return;document.documentElement.style.setProperty('--qh',qH+'px');if(p.id==='n'||edit)return Native.size(Math.ceil(qH*devicePixelRatio));const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();if(!l)return;const h=l.offsetTop+l.offsetHeight-p.offsetTop+b;if(!ex&&!edit&&$('#setS').hidden&&$('#torS').hidden&&!p.classList.contains('outing')){qH=h;try{localStorage.qH=h}catch{}}Native.size(Math.ceil(h*devicePixelRatio))};
+const fit=()=>{const p=$('.panel.open');if(!p)return;const navH=((typeof Native.nav==='function'?Native.nav():48*devicePixelRatio)/devicePixelRatio)*1.2;const cap=edit?Math.max(320,innerHeight-navH):qH;document.documentElement.style.setProperty('--qh',cap+'px');if(p.id==='n'||edit)return Native.size(Math.ceil((edit?cap:qH)*devicePixelRatio));const b=parseFloat(getComputedStyle(p).paddingBottom),l=[...p.children].filter(x=>x.offsetHeight).pop();if(!l)return;const h=l.offsetTop+l.offsetHeight-p.offsetTop+b;if(!ex&&!edit&&$('#setS').hidden&&$('#torS').hidden&&!p.classList.contains('outing')){qH=h;try{localStorage.qH=h}catch{}}Native.size(Math.ceil(h*devicePixelRatio))};
 function sync(){if(Date.now()-busy<700){clearTimeout(syt);syt=setTimeout(sync,800);return}let s;try{s=JSON.parse(Native.state())}catch{return}if(!s.on)return;fast=s.fast||[];swap=!!s.swap;split=s.split||'half';canMute=s.mute!==false;beamMax=s.flashMax||1;const wasOn=playerOn;hold(s);S.on=s.on;S.snd=s.snd;penBat=typeof s.penBat==='number'?s.penBat:-1;penName=s.penName||'';
  if(Date.now()-busy>1200){if(Math.abs(S.vol-s.vol)>s.step*.6)S.vol=s.vol;S.bri=s.bri;S.flash=s.flash||0;const m=s.media;playerOn=!!m;tracks[0]=m?[m.title,m.artist,m.dur||1]:[_('재생 중인 미디어 없음'),'',1];pos=m?Math.min(m.pos,m.dur||1):0;playing=!!m&&m.playing;if(playPend){if(!m||Date.now()>playPend.t||playing===playPend.v)playPend=null;else playing=playPend.v}if(!m||!m.art)art=artK='';else if(m.art!==artK){artK=m.art;art=Native.art()};outs=s.outs||[];earOn=!!s.ear;if(s.ear===undefined){const ao=outs.find(x=>x.on);earOn=!!ao&&ao.kind==='ear'}drawOut()}ssid=s.ssid||'';
  N=(s.noti||[]).sort((a,b)=>b.time-a.time);access=s.access;fill();clock();if(playerOn!==wasOn&&!edit)build();else{paint();media()}fit()}
