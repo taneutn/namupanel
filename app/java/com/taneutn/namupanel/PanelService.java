@@ -44,7 +44,22 @@ public class PanelService extends AccessibilityService {
 
   /** 원래 시스템 패널이 열리면 닫고 나무패널을 대신 연다. */
   @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-    if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
+    int et = e.getEventType();
+    if (et == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && want && dlg != null && dlg.isShowing()) {
+      try {
+        String pkg = String.valueOf(e.getPackageName()), cls = String.valueOf(e.getClassName()).toLowerCase(Locale.ROOT);
+        if (pkg != null && !pkg.equals(getPackageName())) {
+          boolean home = false;
+          if (!"com.android.systemui".equals(pkg)) {
+            Intent hi = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(hi, PackageManager.MATCH_DEFAULT_ONLY);
+            home = ri != null && ri.activityInfo != null && pkg.equals(ri.activityInfo.packageName);
+          }
+          if (home || cls.contains("launcher") || cls.contains("recents") || cls.contains("overview")) { close(); return; }
+        }
+      } catch (Exception ignored) { }
+    }
+    if (et != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
     if (!pref().getBoolean("strip", true) || pref().getBoolean("orig", false) || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
     String s = (e.getText() + " " + e.getContentDescription()).toLowerCase(Locale.ROOT), c = String.valueOf(e.getClassName()).toLowerCase(Locale.ROOT);
     boolean q = has(s, sys("accessibility_desc_quick_settings"), "빠른 설정", "クイック設定", "コントロールセンター", "quick settings", "快捷设置", "快速设置", "控制中心", "제어 센터") || c.matches(".*(controlcenter|quicksettings|qspanel).*");
@@ -133,6 +148,7 @@ public class PanelService extends AccessibilityService {
     getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(disp, ui);
     Shizuku.addBinderReceivedListenerSticky(shizukuOn, ui);
     IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT); registerReceiver(lock, f);
+    try { registerReceiver(closeDlg, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); } catch (Exception ignored) { }
     ui.postDelayed(() -> { if (self == this && web == null) make(); }, 800);
   }
   @Override public boolean onUnbind(Intent i) { clean(); return super.onUnbind(i); }
@@ -143,6 +159,7 @@ public class PanelService extends AccessibilityService {
     if (self != null) { popup.hide(); applyPop(false); if (torchCb != null) getSystemService(CameraManager.class).unregisterTorchCallback(torchCb); getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(disp); try { unregisterReceiver(lock); } catch (Exception ignored) { } Shizuku.removeBinderReceivedListener(shizukuOn); if (pref().getBoolean("blocked", false)) Shell.block(false); }
     try { getSystemService(InputManager.class).unregisterInputDeviceListener(penInput); } catch (Exception ignored) { }
     try { unregisterReceiver(penBt); } catch (Exception ignored) { }
+    try { unregisterReceiver(closeDlg); } catch (Exception ignored) { }
     scanStop(); self = null; close(); drop(bar); drop(warm); bar = warm = null;
     if (web != null) { web.destroy(); web = null; dlg = null; loaded = false; }
   }
@@ -176,6 +193,13 @@ public class PanelService extends AccessibilityService {
   void relang() { close(); if (web != null) { loaded = false; web.reload(); } }
   final Shizuku.OnBinderReceivedListener shizukuOn = this::applyBlock;
   /** 잠금 화면에서는 원래 알림창을 쓸 수 있게 풀어 두고, 잠금을 풀면 다시 막는다. */
+  final BroadcastReceiver closeDlg = new BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent i) {
+      if (i == null) return;
+      String r = i.getStringExtra("android.intent.extra.reason");
+      if (r == null || "home".equals(r) || "recentapps".equals(r) || "recent_apps".equals(r)) ui.post(PanelService.this::close);
+    }
+  };
   final BroadcastReceiver lock = new BroadcastReceiver() {
     @Override public void onReceive(Context c, Intent i) { if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { if (wantBlock()) Shell.block(false); } else applyBlock(); }
   };
