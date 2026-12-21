@@ -40,17 +40,17 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .it>.c{width:min(100%,70px);height:auto;aspect-ratio:1}.c{border-radius:50%;place-self:center;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background .1s,color .1s}
 #g button{transition:transform .08s,background .1s,color .1s}#g button:active{transform:scale(.92)}
 #five{display:grid;grid-template-columns:repeat(5,56px);justify-content:space-evenly;grid-auto-rows:78px;gap:8px 0;padding:0;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
-#five.ex{gap:2px 0;padding:2px 0;grid-auto-rows:83px;overflow-y:auto}
+#five.ex{gap:2px 0;padding:8px 0 4px;grid-auto-rows:81px;overflow-y:auto}
 #five .gi{min-width:0;height:100%}
 /* 펼칠 때 묶음이 칸 가운데에 놓이면 위아래로 튀어 아래 버튼과 겹친다. 위쪽에 고정한 채 아래로 자라게 한다. */
 .it[data-id="five"]{align-items:start;justify-items:stretch}
 /* 펼친 뒤에는 이름표가 아래 줄에 겹치지 않게 손잡이를 줄 사이 여백으로 내린다. */
 .it[data-id="five"]:has(#five.ex) #more{bottom:-13px}
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
-.gi em{display:none;font-style:normal;font-size:11px;line-height:13px;max-width:100%;color:var(--sub);text-align:center;padding:0 1px}
+.gi em{display:none;font-style:normal;font-size:10.5px;line-height:12px;max-width:100%;color:var(--sub);text-align:center;padding:0 1px}
 .ex .gi{justify-content:flex-start;gap:1px}
-.ex .gi em{display:block;height:26px;min-height:26px;overflow:visible;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-.ex .gi em .l1,.ex .gi em .l2{display:block;white-space:nowrap;overflow:hidden;height:13px;line-height:13px}
+.ex .gi em{display:block;height:24px;min-height:24px;overflow:visible;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.ex .gi em .l1,.ex .gi em .l2{display:block;white-space:nowrap;overflow:hidden;height:12px;line-height:12px}
 .ex .gi em .l2 .mqt{display:inline-block;animation:mq2 3.2s ease-in-out infinite alternate}
 @keyframes mq2{from{transform:translateX(0)}to{transform:translateX(var(--d,0px))}}
 
