@@ -345,7 +345,7 @@ function build(){
   return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${hh}/span ${ww}"${edit?` tabindex="0" aria-label="${n||_('버튼 이동')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  // 편집할 때는 빈 칸에 점을 찍어 놓을 자리를 보여 준다
  let dots='';if(edit)for(let a=0;a<rows+2;a++)for(let b=0;b<5;b++)if(!cells.has(a+','+b))dots+=`<i class="dot" data-id=".${a},${b}" style="grid-area:${a+1}/${b+1}"></i>`;
- place(dots+html);if(ex||edit)layoutLabels();
+ place(dots+html);{const f=$('#five');if(f){if(ex||edit){layoutLabels();const ov=f.scrollHeight>f.clientHeight+1;f.style.overflow=ov?'auto hidden':'visible';}else f.style.overflow='';}}
  // 손잡이도 묶음 아래 끝을 따라 움직이게 한다 (편집 모드에서 보였다 숨는 경우는 건너뛴다)
  const more=$('#more');
  if(more){const r=more.getBoundingClientRect();if(oldMore&&oldMore.height>0&&r.height>0){const dy=oldMore.top-r.top;if(Math.abs(dy)>1)mo(more,[{transform:`translateY(${dy}px)`},{transform:'none'}]);}}
