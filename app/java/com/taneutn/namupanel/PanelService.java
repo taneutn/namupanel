@@ -815,19 +815,24 @@ public class PanelService extends AccessibilityService {
   }
   /** want: 1 켜기, 0 끄기, -1 모름. */
   /** Lenovo PC 모드: zui_pc_mode_switch에 3_<시각>을 쓰면 시스템이 zui_pc_mode를 전환한다. */
+  void askWriteSettings() {
+    try { start(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + getPackageName()))); }
+    catch (Exception e) { plain("work_settings"); }
+  }
   void pcMode(int want) {
     try {
       if (want < 0) want = Settings.System.getInt(getContentResolver(), "zui_pc_mode", 0) == 1 ? 0 : 1;
-      if (Settings.Secure.getInt(getContentResolver(), "lenovo_ota_process", 0) == 1) { plain("work_settings"); return; }
       String val = "3_" + System.currentTimeMillis();
-      if (Settings.System.canWrite(this) || canSec()) {
-        Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val);
-        changed(); ui.postDelayed(push, 300); ui.postDelayed(push, 1200);
+      boolean wrote = false;
+      if (Settings.System.canWrite(this)) { try { Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val); wrote = true; } catch (Exception ignored) { } }
+      if (!wrote && Shell.ready()) {
+        Shell.run(ok -> { if (ok) { ui.postDelayed(push, 400); ui.postDelayed(push, 1500); } else askWriteSettings(); }, "settings", "put", "system", "zui_pc_mode_switch", val);
         return;
       }
-      if (Shell.ready()) { Shell.run(ok -> { if (ok) { ui.postDelayed(push, 500); ui.postDelayed(push, 1500); } else plain("work_settings"); }, "settings", "put", "system", "zui_pc_mode_switch", val); return; }
-      plain("work_settings");
-    } catch (Exception e) { Log.e("namupanel", "pc", e); plain("work_settings"); }
+      if (!wrote && canSec()) { try { Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val); wrote = true; } catch (Exception ignored) { } }
+      if (wrote) { changed(); ui.postDelayed(push, 300); ui.postDelayed(push, 1200); return; }
+      askWriteSettings();
+    } catch (Exception e) { Log.e("namupanel", "pc", e); askWriteSettings(); }
   }
   void act(String k, int want) {
     if (k.equals("work")) { pcMode(want); return; }
@@ -885,7 +890,7 @@ public class PanelService extends AccessibilityService {
           if (canSec()) { int v = Settings.Global.getInt(cr, "settings_global_video_call_assistant_mode", 0) == 1 ? 0 : 1; Settings.Global.putInt(cr, "settings_global_video_call_assistant_mode", v); changed(); return; }
           start(new Intent().setClassName("com.zui.camera.assistant", "com.zui.camera.assistant.GlobalVideoCallAssistantActivity"), findLenovo(this, "video call assistant", "비디오 통화", "영상 통화", "화상 통화", "통화 어시스턴트", "视频通话", "ビデオ通話"), new Intent(Settings.ACTION_SETTINGS)); return;
         }
-        case "work": if (Settings.System.canWrite(this) || canSec() || Shell.ready()) { pcMode(-1); } else plain("work_settings"); return;
+        case "work": pcMode(-1); return;
         case "work_settings": start(new Intent("com.zui.settings.PC_MODE_SETTINGS"), new Intent().setClassName("com.android.settings", "com.android.settings.Settings$PcModeSettingActivity"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "peri": start(findLenovo(this, "peripheral", "주변 기기 모드", "주변기기 모드", "외부 기기 모드", "外设模式", "周边模式", "周辺機器"), new Intent("com.zui.settings.PERIPHERAL_MODE_SETTINGS"), new Intent("com.zui.settings.ADVANCED_FEATURES"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "hover": start(findLenovo(this, "hover recognition", "hover to know", "호버 인식", "호버", "悬停", "ホバー"), new Intent("com.lenovo.pen.ACTION_SETTINGS"), new Intent().setClassName("com.lenovo.penservice", "com.lenovo.pen.bt.ui.BtSettingsActivity"), new Intent(Settings.ACTION_SETTINGS)); return;
