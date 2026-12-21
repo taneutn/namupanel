@@ -822,14 +822,30 @@ public class PanelService extends AccessibilityService {
   void pcMode(int want) {
     try {
       if (want < 0) want = Settings.System.getInt(getContentResolver(), "zui_pc_mode", 0) == 1 ? 0 : 1;
-      String val = "3_" + System.currentTimeMillis();
-      boolean wrote = false;
-      if (Settings.System.canWrite(this)) { try { Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val); wrote = true; } catch (Exception ignored) { } }
-      if (!wrote && Shell.ready()) {
-        Shell.run(ok -> { if (ok) { ui.postDelayed(push, 400); ui.postDelayed(push, 1500); } else askWriteSettings(); }, "settings", "put", "system", "zui_pc_mode_switch", val);
+      final String val = "3_" + System.currentTimeMillis();
+      boolean shell = Shell.ready(), sysW = Settings.System.canWrite(this), sec = canSec();
+      boolean ota = false, ovOff = false;
+      try { ota = Settings.Secure.getInt(getContentResolver(), "lenovo_ota_process", 0) == 1; } catch (Exception ignored) { }
+      try { ovOff = Settings.System.getInt(getContentResolver(), "enable_onevision_all_feature", 1) == 0; } catch (Exception ignored) { }
+      if (shell) {
+        if (ota || ovOff) {
+          StringBuilder b = new StringBuilder();
+          if (ota) b.append("settings put secure lenovo_ota_process 0; ");
+          if (ovOff) b.append("settings put system enable_onevision_all_feature 1; ");
+          b.append("settings put system zui_pc_mode_switch ").append(val);
+          if (ota) b.append("; sleep 4; settings put secure lenovo_ota_process 1");
+          Shell.run(ok -> { if (ok) { ui.postDelayed(push, 600); ui.postDelayed(push, 1800); } else askWriteSettings(); }, "sh", "-c", b.toString());
+        } else {
+          Shell.run(ok -> { if (ok) { ui.postDelayed(push, 400); ui.postDelayed(push, 1500); } else askWriteSettings(); }, "settings", "put", "system", "zui_pc_mode_switch", val);
+        }
         return;
       }
-      if (!wrote && canSec()) { try { Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val); wrote = true; } catch (Exception ignored) { } }
+      boolean wrote = false;
+      if (sysW || sec) {
+        if (ota && sec) { try { Settings.Secure.putInt(getContentResolver(), "lenovo_ota_process", 0); ui.postDelayed(() -> { try { Settings.Secure.putInt(getContentResolver(), "lenovo_ota_process", 1); } catch (Exception ignored) { } }, 4000); } catch (Exception ignored) { } }
+        if (ovOff) { try { Settings.System.putInt(getContentResolver(), "enable_onevision_all_feature", 1); } catch (Exception ignored) { } }
+        try { Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val); wrote = true; } catch (Exception ignored) { }
+      }
       if (wrote) { changed(); ui.postDelayed(push, 300); ui.postDelayed(push, 1200); return; }
       askWriteSettings();
     } catch (Exception e) { Log.e("namupanel", "pc", e); askWriteSettings(); }

@@ -1,8 +1,8 @@
 ﻿{
-  "versionCode": 52,
-  "versionName": "1.7.29",
-  "apk": "apk/NamuPanel-1.7.29.apk",
-  "sha256": "4d26ef499c4c9be97ca27a35d7e9265feec238cd4b3d88c22bf083a58df9c244",
-  "notes": "- PC 모드 타일이 설정 화면으로 넘어가던 문제를 수정했습니다.\n- WRITE_SETTINGS 권한이 있으면 바로 토글하고, 없으면 Shizuku로 먼저 시도합니다. 둘 다 없으면 ‘시스템 설정 변경 허용’ 화면을 열어 한 번 허용한 뒤 타일로 켜고 끌 수 있습니다.\n- OTA 진행 중이라는 이유로 토글을 막던 조건을 제거했습니다.",
-  "notes_ja": "・PCモードタイルが設定画面に移動していた問題を修正しました。\n・WRITE_SETTINGS権限があれば直接トグルし、なければShizukuで先に試します。どちらもなければ「システム設定の変更を許可」画面を開き、一度許可すればタイルでオン/オフできます。\n・OTA進行中という理由でトグルを止めていた条件を削除しました。"
+  "versionCode": 53,
+  "versionName": "1.7.30",
+  "apk": "apk/NamuPanel-1.7.30.apk",
+  "sha256": "77ed163a5119e5e5f199412ea3caee041ba2434233ce76d3bdffb083acce0850",
+  "notes": "- PC 모드 타일을 눌러도 실제 모드가 켜지지 않던 문제를 추가로 수정했습니다.\n- Lenovo PC 모드가 OTA 진행 플래그(lenovo_ota_process)나 OneVision 전체 기능 플래그에 막히는 경우를 감지해, Shizuku/시스템 권한이 있으면 잠시 우회한 뒤 zui_pc_mode_switch를 기록합니다.\n- OTA 플래그는 진입 직후 원래 값으로 복원합니다.",
+  "notes_ja": "・PCモードタイルを押しても実際にモードがオンにならなかった問題を追加修正しました。\n・Lenovo PCモードがOTA進行フラグ（lenovo_ota_process）やOneVision全体機能フラグで止められる場合を検知し、Shizuku/システム権限があれば一時的に回避してからzui_pc_mode_switchを書き込みます。\n・OTAフラグは進入直後に元の値へ戻します。"
 }
