@@ -39,16 +39,20 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .c[data-k="pen"]{position:relative}.c[data-k="pen"] .pn{position:absolute;left:0;right:0;bottom:7px;font:700 11px/1 sans-serif;letter-spacing:-.02em;text-align:center;color:inherit;opacity:.92;pointer-events:none}.c[data-k="pen"]:has(.pn:not(:empty)) svg{transform:translateY(-5px)}
 .it>.c{width:min(100%,70px);height:auto;aspect-ratio:1}.c{border-radius:50%;place-self:center;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background .1s,color .1s}
 #g button{transition:transform .08s,background .1s,color .1s}#g button:active{transform:scale(.92)}
-#five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:78px;gap:8px 4px;padding:0;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
-#five.ex{overflow-y:auto}
-#five .gi{min-width:0;height:78px}
+#five{display:grid;grid-template-columns:repeat(5,56px);justify-content:space-evenly;grid-auto-rows:78px;gap:8px 0;padding:0;overflow:hidden;scrollbar-width:none;overscroll-behavior:contain}
+#five.ex{gap:2px 0;padding:2px 0;grid-auto-rows:83px;overflow-y:auto}
+#five .gi{min-width:0;height:100%}
 /* 펼칠 때 묶음이 칸 가운데에 놓이면 위아래로 튀어 아래 버튼과 겹친다. 위쪽에 고정한 채 아래로 자라게 한다. */
 .it[data-id="five"]{align-items:start;justify-items:stretch}
 /* 펼친 뒤에는 이름표가 아래 줄에 겹치지 않게 손잡이를 줄 사이 여백으로 내린다. */
 .it[data-id="five"]:has(#five.ex) #more{bottom:-13px}
-.gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:8px;min-width:0}
-.gi em{display:none;font-style:normal;font-size:12px;line-height:13px;max-width:100%;overflow:hidden;color:var(--sub);text-align:center;padding:0 2px}
-.ex .gi em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.gi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+.gi em{display:none;font-style:normal;font-size:11px;line-height:13px;max-width:100%;color:var(--sub);text-align:center;padding:0 1px}
+.ex .gi{justify-content:flex-start;gap:1px}
+.ex .gi em{display:block;height:26px;min-height:26px;overflow:visible;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.ex .gi em .l1,.ex .gi em .l2{display:block;white-space:nowrap;overflow:hidden;height:13px;line-height:13px}
+.ex .gi em .l2 .mqt{display:inline-block;animation:mq2 3.2s ease-in-out infinite alternate}
+@keyframes mq2{from{transform:translateX(0)}to{transform:translateX(var(--d,0px))}}
 
 .pre>*{opacity:0}
 .panel>*,#g>.it,#outV>*,#outV>.od>*{transition:opacity .22s cubic-bezier(.22,.25,0,1)}.solo>*:not(.keep),.solo #g.keep>.it:not(.keep),.solo #outV.keep>*:not(.keep),.solo .od.keep>*:not(.keep){opacity:0!important}.solo .od.keep{background:none;box-shadow:none}.solo .v.keep{background:#55585cb0}.light.solo .v.keep{background:#c9ced4c0}
@@ -85,7 +89,7 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 .sheet button,.sheet label{min-height:44px;border-radius:22px;background:var(--off);display:grid;place-items:center;cursor:pointer;padding:0 14px}
 .tl{display:flex;justify-content:space-between;font-size:16px;padding:0 4px}.tl b{font-weight:400;color:var(--sub)}#torS .v{height:56px}
 .sheet input{position:absolute;opacity:0;pointer-events:none}.sheet label:focus-within{outline:3px solid #8fd0ff}
-@media(max-width:400px){#q .top{gap:6px}#q .top .date{font-size:14px;letter-spacing:-.03em}#q .top b{font-size:24px}#q .top button{width:38px}.panel{padding-inline:18px}#q .w2{padding:0 8px;gap:7px}.ic,.ex .ic{width:46px;height:46px}.w2 span{font-size:15px}}
+@media(max-width:400px){#q .top{gap:6px}#q .top .date{font-size:14px;letter-spacing:-.03em}#q .top b{font-size:24px}#q .top button{width:38px}.panel{padding-inline:18px}#q .w2{padding:0 8px;gap:7px}.ic,.ex .ic{width:46px;height:46px}#five{grid-template-columns:repeat(5,46px)}.w2 span{font-size:15px}}
 </style>
 <section id="q" class="panel open" aria-label="퀵패널">
 <div class="top" id="etop" hidden><button id="qsB">빠른 설정창 설정</button><button id="done">완료</button></div>
@@ -274,7 +278,33 @@ function place(html){
    o.querySelector('#more')?.remove();const m=n.querySelector('#more');if(m)o.append(m);return keep(o,n)}
   n._sig=n.innerHTML;return o&&o._sig===n._sig?keep(o,n):n}));
 }
-function fitLabels(){}
+function layoutLabels(){
+ const cvs=document.createElement('canvas'),cx=cvs.getContext('2d');
+ $$('#five.ex .gi').forEach(g=>{
+  const em=g.querySelector('em'),icb=g.querySelector('.ic');if(!em||!icb)return;
+  const raw=em.dataset.raw!==undefined?em.dataset.raw:em.textContent;em.dataset.raw=raw;
+  const cs=getComputedStyle(em),font=cs.font||`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;cx.font=font;
+  const maxW=Math.max(24,Math.min(icb.offsetWidth||56,g.clientWidth||56));em.style.width=maxW+'px';
+  const tw=t=>cx.measureText(t).width,text0=raw.replace(/\s+/g,' ').trim();
+  let first='',rest='';
+  const nl=raw.indexOf('\n');
+  if(nl>=0){first=raw.slice(0,nl).trim();rest=raw.slice(nl+1).replace(/\s+/g,' ').trim();}
+  else if(tw(text0)<=maxW-2){first=text0;}
+  else{
+   let i=0,lastSpace=-1;
+   for(;i<text0.length;i++){if(tw(text0.slice(0,i+1))>maxW-2)break;if(text0[i]===' ')lastSpace=i;}
+   if(i===0)i=1;
+   let cut=i;
+   if(lastSpace>0&&tw(text0.slice(0,lastSpace))>=maxW*0.45)cut=lastSpace;
+   first=text0.slice(0,cut).trim();rest=text0.slice(cut).trim();
+   if(!first){first=text0.slice(0,1);rest=text0.slice(1).trim();}
+  }
+  if(!rest){em.innerHTML='<span class="l1">'+esc(first)+'</span>';return;}
+  if(tw(rest)<=maxW-2){em.innerHTML='<span class="l1">'+esc(first)+'</span><span class="l2">'+esc(rest)+'</span>';return;}
+  const d=Math.max(1,Math.ceil(tw(rest)-(maxW-2)));
+  em.innerHTML='<span class="l1">'+esc(first)+'</span><span class="l2"><span class="mqt" style="--d:-'+d+'px">'+esc(rest)+'</span></span>';
+ });
+}
 function build(){
  const old=spots('#g>.it'),og=edit?spots('#five>.gi'):null,oh=$('#five')?.offsetHeight||0,first=!old.size;
  const oldMore=$('#more')?.getBoundingClientRect()||null;
@@ -292,7 +322,7 @@ function build(){
   return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${hh}/span ${ww}"${edit?` tabindex="0" aria-label="${n||_('버튼 이동')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  // 편집할 때는 빈 칸에 점을 찍어 놓을 자리를 보여 준다
  let dots='';if(edit)for(let a=0;a<rows+2;a++)for(let b=0;b<5;b++)if(!cells.has(a+','+b))dots+=`<i class="dot" data-id=".${a},${b}" style="grid-area:${a+1}/${b+1}"></i>`;
- place(dots+html);
+ place(dots+html);if(ex||edit)layoutLabels();
  // 손잡이도 묶음 아래 끝을 따라 움직이게 한다 (편집 모드에서 보였다 숨는 경우는 건너뛴다)
  const more=$('#more');
  if(more){const r=more.getBoundingClientRect();if(oldMore&&oldMore.height>0&&r.height>0){const dy=oldMore.top-r.top;if(Math.abs(dy)>1)mo(more,[{transform:`translateY(${dy}px)`},{transform:'none'}]);}}
