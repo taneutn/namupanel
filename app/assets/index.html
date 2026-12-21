@@ -223,7 +223,7 @@ wall:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-
 clear:'<path d="M4 6h16M4 12h10M4 18h6M16 15l5 5M21 15l-5 5"/>',
 timer:'<circle cx="12" cy="13.500" r="8"/><path d="M12 9v4.500l3 2M9.500 2.500h5"/>',
 pen:'<path d="M14.7 4.6a2.4 2.4 0 0 1 3.4 3.4L7.7 18.4 3.5 20l1.6-4.1z"/><path d="M13.2 6.1l4.7 4.7"/><path class="f" d="M3.5 20l4.2-1.6-2.6-2.6z"/>',
-work:'<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 9.500h18M9 9.500V19"/><rect class="f" x="5" y="12" width="2.200" height="4" rx=".600"/>',
+work:'<rect x="2.500" y="4" width="19" height="13" rx="2.500"/><path d="M8 21h8M12 17v4"/><path d="M8.500 8.500h4a3 3 0 0 1 0 6h-4z"/><path d="M15.500 9l2.500 2.500-2.500 2.500"/>',
 vca:'<rect x="3" y="6.500" width="12.500" height="11" rx="3"/><path d="M15.500 10.500l5-2.500v8l-5-2.500z"/><circle class="f" cx="9.200" cy="12" r="2"/>',
 peri:'<rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 10.500v3M5.500 12h3"/><circle class="f" cx="15.500" cy="11" r=".900"/><circle class="f" cx="18" cy="13.200" r=".900"/>',
 hover:'<path d="M4 20l3.200-.7L17.800 8.700a2.200 2.200 0 0 0-3.100-3.100L4.100 16.200 4 20z"/><path class="f" d="M4 20l3.200-.7-2.500-2.500z"/><path d="M16.500 3.200a6.500 6.500 0 0 1 4 3.600M19.600 1.300a10 10 0 0 1 2.700 3.100" stroke-width="1.700"/>',
@@ -238,7 +238,7 @@ const ic=k=>`<svg class="i" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 
 let J={};try{J=JSON.parse(Native.ja())}catch{}const JA=!!J['퀵패널'],_=s=>J[s]||s;
 if(JA){document.documentElement.lang='ja';const w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode;if(n.parentNode.tagName!=='SCRIPT'&&J[n.data])n.data=J[n.data]}$$('[aria-label]').forEach(e=>e.setAttribute('aria-label',_(e.getAttribute('aria-label'))))}
-const T={wifi:['Wi-Fi','내 공유기'],bt:['블루투스'],share:['퀵쉐어','주변 기기로 보내기'],pen:['탭 펜','연결 안 됨'],work:['무한 워크벤치','열기'],vca:['영상 통화 어시스턴트','꺼짐'],peri:['주변 기기 모드','열기'],hover:['호버 인식','열기'],torch:['손전등'],rot:['자동 회전'],air:['비행기 탑승 모드'],eq:['Dolby Atmos'],nfc:['NFC'],data:['모바일 데이터'],cast:['스마트 뷰','화면 미러링'],hub:['스마트싱스','기기 제어'],pad:['모드','꺼짐'],snd:['소리'],moon:['다크 모드'],book:['읽기 화면'],tr:['번역'],near:['주변 기기 연결'],hot:['핫스팟'],save:['절전'],loc:['위치'],dnd:['방해 금지'],eye:['눈 편한 화면'],lock:['화면 끄기'],sync:['동기화'],wall:['배경 사진'],clear:['알림 지우기'],timer:['1분 타이머']};
+const T={wifi:['Wi-Fi','내 공유기'],bt:['블루투스'],share:['퀵쉐어','주변 기기로 보내기'],pen:['탭 펜','연결 안 됨'],work:['PC 모드','꺼짐'],vca:['영상 통화 어시스턴트','꺼짐'],peri:['주변 기기 모드','열기'],hover:['호버 인식','열기'],torch:['손전등'],rot:['자동 회전'],air:['비행기 탑승 모드'],eq:['Dolby Atmos'],nfc:['NFC'],data:['모바일 데이터'],cast:['스마트 뷰','화면 미러링'],hub:['스마트싱스','기기 제어'],pad:['모드','꺼짐'],snd:['소리'],moon:['다크 모드'],book:['읽기 화면'],tr:['번역'],near:['주변 기기 연결'],hot:['핫스팟'],save:['절전'],loc:['위치'],dnd:['방해 금지'],eye:['눈 편한 화면'],lock:['화면 끄기'],sync:['동기화'],wall:['배경 사진'],clear:['알림 지우기'],timer:['1분 타이머']};
 const modes=['꺼짐'],snds=[['snd',_('소리')],['vib',_('진동')],['mute',_('무음')]];for(const k in T)T[k]=T[k].map(_);
 const tracks=[['재생 중인 미디어 없음','',1]];let playerOn=false,earOn=false,art='',artK='',ssid='',outs=[];
 const X={media:'미디어',vol:'음량 막대',bri:'밝기 막대'};for(const k in X)X[k]=_(X[k]);
@@ -367,6 +367,7 @@ function paint(){
   if(k==='snd'){b.querySelector('use').setAttribute('href','#i-'+snds[S.snd][0]);b.setAttribute('aria-label',snds[S.snd][1]);const l=b.querySelector('.lb');if(l)l.textContent=snds[S.snd][1]}
   if(k==='pad'&&b.querySelector('small'))b.querySelector('small').textContent=S.mode?modes[S.mode]:_('루틴');
   if(k==='vca'&&b.querySelector('small'))b.querySelector('small').textContent=o?_('켜짐'):_('꺼짐');
+  if(k==='work'&&b.querySelector('small'))b.querySelector('small').textContent=o?_('켬'):_('꺼짐');
   if(k==='pen'){const badge=b.querySelector('.pn');if(badge)badge.textContent=o&&penBat>=0?penBat+'%':'';const nm=penName||_('탭 펜');const lb=b.querySelector('.lb');if(lb)lb.textContent=o?nm:_('탭 펜');const sm=b.querySelector('small');if(sm){sm.textContent=o?_('연결됨'):_('연결 안 됨');sm.classList.toggle('blue',!!o)}b.setAttribute('aria-label',o?nm:_('탭 펜'));}
   if(k==='wifi'&&b.querySelector('small')){const m=b.querySelector('small');m.textContent=o?ssid||_('켜짐'):_('꺼짐');m.classList.toggle('blue',o)}});
  $$('.v').forEach(v=>{const x=S[v.dataset.v];v.querySelector('i').style[v.matches('.hz')?'width':'height']=x+'%';v.setAttribute('aria-valuenow',Math.round(x));v.querySelector('svg').style.color=x<16&&S.on.moon?'#fff':''});

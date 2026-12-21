@@ -758,7 +758,8 @@ public class PanelService extends AccessibilityService {
         .put("moon", dark() ? 1 : 0).put("save", on(() -> getSystemService(PowerManager.class).isPowerSaveMode())).put("loc", on(() -> getSystemService(LocationManager.class).isLocationEnabled()))
         .put("dnd", on(() -> nm().getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL)).put("eye", warm != null ? 1 : 0)
         .put("sync", on(ContentResolver::getMasterSyncAutomatically)).put("eq", on(() -> Settings.Global.getInt(getContentResolver(), "dlb_dap_state", 1) == 1))
-        .put("vca", on(() -> Settings.Global.getInt(getContentResolver(), "settings_global_video_call_assistant_mode", 0) == 1));
+        .put("vca", on(() -> Settings.Global.getInt(getContentResolver(), "settings_global_video_call_assistant_mode", 0) == 1))
+        .put("work", on(() -> Settings.System.getInt(getContentResolver(), "zui_pc_mode", 0) == 1));
       int r = am().getRingerMode();
       double bri = Math.sqrt(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0) * 100;
       return new JSONObject().put("on", o).put("penBat", pn.optInt("bat", -1)).put("penName", pn.optString("name", "")).put("snd", r == AudioManager.RINGER_MODE_NORMAL ? 0 : r == AudioManager.RINGER_MODE_VIBRATE ? 1 : 2)
@@ -799,7 +800,7 @@ public class PanelService extends AccessibilityService {
   JSONArray fast() {
     JSONArray a = new JSONArray(Arrays.asList("torch", "eye", "sync", "snd"));
     if (Settings.System.canWrite(this)) a.put("rot"); if (nm().isNotificationPolicyAccessGranted()) a.put("dnd");
-    if (canSec()) a.put("loc"); if (canSec() || Shell.ready()) a.put("eq"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
+    if (canSec()) a.put("loc"); if (canSec() || Shell.ready()) a.put("eq"); if (Settings.System.canWrite(this) || canSec() || Shell.ready()) a.put("work"); if (Shell.ready()) for (String k : Shell.KEYS) a.put(k);
     return a;
   }
   /** Dolby Atmos를 켜거나 끈다. 설정 키는 SystemUI 타일과 같은 dlb_dap_state를 쓴다. */
@@ -813,7 +814,23 @@ public class PanelService extends AccessibilityService {
       new Intent().setClassName("com.dolby.daxappui", "com.dolby.daxappui.MainActivity"), app("com.dolby.daxappui"), new Intent(Settings.ACTION_SOUND_SETTINGS));
   }
   /** want: 1 켜기, 0 끄기, -1 모름. */
+  /** Lenovo PC 모드: zui_pc_mode_switch에 3_<시각>을 쓰면 시스템이 zui_pc_mode를 전환한다. */
+  void pcMode(int want) {
+    try {
+      if (want < 0) want = Settings.System.getInt(getContentResolver(), "zui_pc_mode", 0) == 1 ? 0 : 1;
+      if (Settings.Secure.getInt(getContentResolver(), "lenovo_ota_process", 0) == 1) { plain("work_settings"); return; }
+      String val = "3_" + System.currentTimeMillis();
+      if (Settings.System.canWrite(this) || canSec()) {
+        Settings.System.putString(getContentResolver(), "zui_pc_mode_switch", val);
+        changed(); ui.postDelayed(push, 300); ui.postDelayed(push, 1200);
+        return;
+      }
+      if (Shell.ready()) { Shell.run(ok -> { if (ok) { ui.postDelayed(push, 500); ui.postDelayed(push, 1500); } else plain("work_settings"); }, "settings", "put", "system", "zui_pc_mode_switch", val); return; }
+      plain("work_settings");
+    } catch (Exception e) { Log.e("namupanel", "pc", e); plain("work_settings"); }
+  }
   void act(String k, int want) {
+    if (k.equals("work")) { pcMode(want); return; }
     if (k.equals("eq") && want >= 0) { dolby(want); return; }
     if (want >= 0 && Shell.KEYS.contains(k) && Shell.ready()) { Shell.first(ok -> { if (ok) { for (int d : new int[]{50, 600, 2000}) ui.postDelayed(push, d); } else plain(k); }, Shell.toggle(k, want == 1), 0); return; }
     plain(k);
@@ -868,7 +885,8 @@ public class PanelService extends AccessibilityService {
           if (canSec()) { int v = Settings.Global.getInt(cr, "settings_global_video_call_assistant_mode", 0) == 1 ? 0 : 1; Settings.Global.putInt(cr, "settings_global_video_call_assistant_mode", v); changed(); return; }
           start(new Intent().setClassName("com.zui.camera.assistant", "com.zui.camera.assistant.GlobalVideoCallAssistantActivity"), findLenovo(this, "video call assistant", "비디오 통화", "영상 통화", "화상 통화", "통화 어시스턴트", "视频通话", "ビデオ通話"), new Intent(Settings.ACTION_SETTINGS)); return;
         }
-        case "work": start(findLenovo(this, "workbench", "워크벤치", "工作台", "无线工作台", "无限工作台", "infinite workbench"), new Intent("com.zui.settings.WORKBENCH_SETTINGS"), new Intent("com.zui.settings.PC_MODE_SETTINGS"), new Intent("com.zui.settings.DW_MODE_SETTINGS"), app("com.zui.desktoplauncher"), new Intent(Settings.ACTION_SETTINGS)); return;
+        case "work": if (Settings.System.canWrite(this) || canSec() || Shell.ready()) { pcMode(-1); } else plain("work_settings"); return;
+        case "work_settings": start(new Intent("com.zui.settings.PC_MODE_SETTINGS"), new Intent().setClassName("com.android.settings", "com.android.settings.Settings$PcModeSettingActivity"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "peri": start(findLenovo(this, "peripheral", "주변 기기 모드", "주변기기 모드", "외부 기기 모드", "外设模式", "周边模式", "周辺機器"), new Intent("com.zui.settings.PERIPHERAL_MODE_SETTINGS"), new Intent("com.zui.settings.ADVANCED_FEATURES"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "hover": start(findLenovo(this, "hover recognition", "hover to know", "호버 인식", "호버", "悬停", "ホバー"), new Intent("com.lenovo.pen.ACTION_SETTINGS"), new Intent().setClassName("com.lenovo.penservice", "com.lenovo.pen.bt.ui.BtSettingsActivity"), new Intent(Settings.ACTION_SETTINGS)); return;
         case "update": start(self("update")); return;

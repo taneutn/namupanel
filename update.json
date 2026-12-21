@@ -1,8 +1,8 @@
 ﻿{
-  "versionCode": 50,
-  "versionName": "1.7.27",
-  "apk": "apk/NamuPanel-1.7.27.apk",
-  "sha256": "60355eace392a2f8490a63654effecd8bb65f86f9f36921e4a1f48b7eac37943",
-  "notes": "- 알림창의 알림 카드(접힌 상태) 세로 크기를 퀵패널 아이콘 1칸 높이(78px)와 같게 맞췄습니다.\n- 펼친 알림은 내용에 맞게 자동으로 늘어납니다.",
-  "notes_ja": "・通知パネルの通知カード（折りたたみ時）の高さをクイックパネルのアイコン1マス分（78px）と同じに揃えました。\n・展開した通知は内容に合わせて自動で伸びます。"
+  "versionCode": 51,
+  "versionName": "1.7.28",
+  "apk": "apk/NamuPanel-1.7.28.apk",
+  "sha256": "4c7941bbdbafc920be7d497c19562072931533306d486abeeb3913b39c680f9a",
+  "notes": "- PC 모드 타일이 이제 Lenovo PC 모드를 직접 켜고 끕니다(zui_pc_mode_switch 토글). 권한이 없으면 PC 모드 설정 화면을 엽니다.\n- PC 모드 타일 이름을 ‘PC 모드’로 바꾸고 아이콘을 DeX 스타일로 변경했습니다.",
+  "notes_ja": "・PCモードタイルがLenovo PCモードを直接オン/オフするようにしました（zui_pc_mode_switchトグル）。権限がない場合はPCモード設定画面を開きます。\n・PCモードタイル名を「PCモード」に変更し、アイコンをDeX風に変更しました。"
 }
