@@ -1,8 +1,8 @@
 ﻿{
-  "versionCode": 40,
-  "versionName": "1.7.17",
-  "apk": "apk/NamuPanel-1.7.17.apk",
-  "sha256": "c5378c4c1c21873817549d0706ec092da621bf817c332ae24169e6fc9fba4ee0",
-  "notes": "- 퀵패널 독(가운데 묶음) 안의 텍스트 좌우 슬라이딩을 제거했습니다.",
-  "notes_ja": "・クイックパネル中央グループ内のテキスト左右スライドを削除しました。"
+  "versionCode": 41,
+  "versionName": "1.7.18",
+  "apk": "apk/NamuPanel-1.7.18.apk",
+  "sha256": "c95adad018db66a4bdcafdae07bbcff82b6b38689ba49a3f235731d414ea4e7b",
+  "notes": "- 원형 아이콘 안쪽 심볼(퀵패널 토글 아이콘)이 원형 크기에 비해 작아 보이던 비율을 키워 맞췄습니다.",
+  "notes_ja": "・丸いアイコン内側のシンボル（クイックパネルのトグルアイコン）が丸に対して小さく見えていた比率を拡大して調整しました。"
 }
