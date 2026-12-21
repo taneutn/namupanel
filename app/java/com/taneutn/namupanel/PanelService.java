@@ -450,6 +450,7 @@ public class PanelService extends AccessibilityService {
     return "data:image/" + (png ? "png" : "jpeg") + ";base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
   }
 
+  String lastMediaPkg = "";
   MediaController player() {
     if (NotiService.self == null) return null;
     try {
@@ -460,6 +461,7 @@ public class PanelService extends AccessibilityService {
   }
   JSONObject media() throws JSONException {
     MediaController c = player(); MediaMetadata m = c == null ? null : c.getMetadata(); if (m == null) return null;
+    try { String pk = c.getPackageName(); if (pk != null && !pk.equals(lastMediaPkg)) { lastMediaPkg = pk; pref().edit().putString("lastMedia", pk).apply(); } } catch (Exception ignored) { }
     PlaybackState s = c.getPlaybackState(); long pos = s == null ? 0 : s.getPosition(); boolean play = s != null && s.getState() == PlaybackState.STATE_PLAYING;
     if (play) pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
     String t = m.getString(MediaMetadata.METADATA_KEY_TITLE), a = m.getString(MediaMetadata.METADATA_KEY_ARTIST);
@@ -885,7 +887,14 @@ public class PanelService extends AccessibilityService {
         } else start(self(null));
       } catch (Exception e) { Log.e("namupanel", k, e); } }); }
     @JavascriptInterface public void media(String c, double v) { ui.post(() -> {
-      MediaController m = player(); if (m == null) return; if (c.equals("open")) { openPlayer(m); return; } MediaController.TransportControls t = m.getTransportControls();
+      MediaController m = player();
+      if (c.equals("last")) {
+        if (m != null) { m.getTransportControls().play(); ui.postDelayed(push, 500); return; }
+        String pk = lastMediaPkg; if (pk == null || pk.isEmpty()) pk = pref().getString("lastMedia", "");
+        if (pk != null && !pk.isEmpty()) start(app(pk));
+        return;
+      }
+      if (m == null) return; if (c.equals("open")) { openPlayer(m); return; } MediaController.TransportControls t = m.getTransportControls();
       if (c.equals("next")) t.skipToNext(); else if (c.equals("seek")) t.seekTo((long) (v * 1000)); else if (c.equals("play")) t.play(); else t.pause();
       ui.postDelayed(push, 500); }); }
     @JavascriptInterface public void out(String id) { ui.post(() -> route(id)); }

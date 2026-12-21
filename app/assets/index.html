@@ -140,6 +140,11 @@ background:#5d5f6470;backdrop-filter:blur(38px) saturate(1.35);-webkit-backdrop-
 #none{text-align:center;color:var(--sub);padding:18px 0}
 .panel,.mid .panel{position:static;left:0;width:100%;max-height:100vh;background:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;transition:none}.panel{touch-action:pan-y}.panel:not(.open){display:none}
 .nt .a img{width:100%;height:100%;border-radius:19px}.card{background-size:cover;background-position:center}
+.media-mini{display:flex;align-items:center;gap:14px;padding:0 22px;text-align:left;color:var(--ink)}
+.media-mini .mi,.media-mini .mx{display:grid;place-items:center;flex:none}
+.media-mini .mi svg{width:24px;height:24px}
+.media-mini .mx svg{width:26px;height:26px}
+.media-mini .mlb{flex:1;min-width:0;font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.empty{padding:14px 16px;display:flex;align-items:center}
 .card.empty .m0{display:flex;align-items:center;gap:12px;min-width:0}
 .card.empty .ic{width:44px;height:44px;flex:none}
@@ -249,6 +254,7 @@ const save=()=>{try{localStorage.qp2=JSON.stringify(S)}catch{}};
 let mt;const say=t=>{$('#msg').textContent=_(t);clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',2200)};
 
 const card=(empty)=>empty?`<div class="card empty"><div class="m0"><span class="ic">${ic('play')}</span><div><strong>${_('재생 중인 미디어 없음')}</strong><small>${_('미디어를 재생하면 여기에 표시돼요')}</small></div></div></div>`:`<div class="card"><header><span class="on"></span><button class="ob" aria-label="${_('소리 출력 기기 선택')}">${ic('out')}</button></header><strong></strong><div class="seek" role="slider" tabindex="0" aria-label="${_('재생 위치')}" aria-valuemin="0"><i></i></div><div class="tm"><span></span><span></span></div><div class="ctl"><button class="pp"></button><button class="nx" aria-label="${_('다음 곡')}">${ic('next')}</button></div></div>`;
+const mediaMini=()=>`<button class="pill media-mini" data-media-last="1"><span class="mi">${ic('play')}</span><span class="mlb">${_('마지막 곡 재생')}</span><span class="mx">${ic('next')}</span></button>`;
 const rmb=(k,n)=>`<button class="rm" data-rm="${k}" aria-label="${n} ${_('빼기')}">−</button>`;
 const tile=(k,w,h)=>w===1&&h===1?`<button class="c" data-k="${k}" aria-label="${T[k][0]}">${ic(k)}${k==='pen'?'<b class="pn"></b>':''}</button>`:`<button class="pill w2${w===1?' col':''}" data-k="${k}"><span class="ic">${ic(k)}</span><span><span class="lb">${T[k][0]}</span>${T[k][1]?`<small>${T[k][1]}</small>`:''}</span></button>`;
 const sl=(k,w,h)=>`<div class="v${w>=h?' hz':''}" data-v="${k}" role="slider" tabindex="0" aria-orientation="${w>=h?'horizontal':'vertical'}" aria-valuemin="0" aria-valuemax="100" aria-label="${X[k]}"><i></i>${ic(k==='vol'?(earOn?'ear':'note'):'sun')}</div>`;
@@ -310,15 +316,15 @@ function build(){
  const oldMore=$('#more')?.getBoundingClientRect()||null;
  const y0=$('#five')?.scrollTop||0;
  const fv=S.items.find(i=>i[0]==='five'),fh=fiveH(),mv=S.items.find(i=>i[0]==='media'),cells=new Set();let rows=0;
- const hideMedia=!!mv&&!playerOn&&!edit;
+ const mediaMiniOn=!!mv&&!playerOn&&!edit;
  const html=S.items.map(([k,w,h,x,y])=>{
   const oy=y;
-  if(hideMedia&&mv&&oy>mv[4])y-=mv[2];
+  if(mediaMiniOn&&mv&&oy>mv[4])y-=(mv[2]-1);
   if(fv&&oy>fv[4])y+=fh-1;
   let ww=w,hh=h;
-  if(k==='media'&&hideMedia)return '';
+  if(k==='media'&&mediaMiniOn){ww=Math.min(5,w);hh=1;}
   if(k==='five')hh=fh;for(let a=0;a<hh;a++)for(let b=0;b<ww;b++)cells.add(y+a+','+(x+b));rows=Math.max(rows,y+hh);
-  const b=k==='five'?group():k==='media'?card():X[k]?sl(k,ww,hh):tile(k,ww,hh),n=X[k]||T[k]?.[0];
+  const b=k==='five'?group():k==='media'?(mediaMiniOn?mediaMini():card()):X[k]?sl(k,ww,hh):tile(k,ww,hh),n=X[k]||T[k]?.[0];
   return`<div class="it${dragId===k?' drag':''}" data-id="${k}" style="grid-area:${y+1}/${x+1}/span ${hh}/span ${ww}"${edit?` tabindex="0" aria-label="${n||_('버튼 이동')}"`:''}>${b}${k==='five'?'':rmb(k,n)+'<span class="rz"></span>'}</div>`}).join('');
  // 편집할 때는 빈 칸에 점을 찍어 놓을 자리를 보여 준다
  let dots='';if(edit)for(let a=0;a<rows+2;a++)for(let b=0;b<5;b++)if(!cells.has(a+','+b))dots+=`<i class="dot" data-id=".${a},${b}" style="grid-area:${a+1}/${b+1}"></i>`;
@@ -384,6 +390,7 @@ document.addEventListener('click',e=>{
   // 그림을 누르면 켜고 끄고, 글자를 누르면 상세 창
   if((k==='wifi'||k==='bt')&&(!fast.includes(k)||b.matches('.w2')&&!q('.ic')))return detail(k);
   return press(k)}
+ if(q('[data-media-last]'))return Native.media('last',0);
  if(q('.pp')){playing=!playing;playPend={v:playing,t:Date.now()+2500};media();Native.media(playing?'play':'pause',0)}
  if(q('.nx'))nxt();
  if(q('.card')&&!q('button,.seek')&&playerOn)return Native.media('open',0);
